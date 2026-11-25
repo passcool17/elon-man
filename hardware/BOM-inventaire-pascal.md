@@ -1,0 +1,150 @@
+# Elon Man — inventaire Pascal vs BOM (tête BUDGET, visage OLED3)
+
+25 novembre 2026, ~13 h 45 (heure de Toronto, UTC-5).
+**Mis à jour vers 13 h 50**, après la photo de Pascal (13 h 38) : les 3 OLED sont confirmés. Le plan **FACE_OLED3** est verrouillé.
+
+Comparaison du [BOM.csv](BOM.csv) et de `docs/01-parts.md` avec l’inventaire connu de Pascal. **Rien n’a été acheté. Aucune carte de commande.** Prix Amazon.ca **revérifiés le 25 nov. 2026 vers 13 h 50**.
+
+Tête retenue : **BUDGET**, visage = **3× OLED ELEGOO 0,96 po SSD1306 I2C 4 broches** (2 yeux + 1 bouche), déjà en stock, sur une ESP32-S3 DevKit. L’écran rond GC9A01 1,28 po est **retiré de la liste d’achat**. La passerelle tourne sur le **PC Ubuntu** (`pascoul-pc-rtx2070`), pas sur un Mac : le hub USB « un seul câble vers le Mac » est facultatif.
+
+Prix **avant taxes**. En Ontario, ajouter la TVH 13 %. Les prix Prime exclusifs sont indiqués. Livraison et stock à reconfirmer dans le compte Prime de Pascal (le navigateur de la box n’est pas à son adresse).
+
+---
+
+## 0. Firmware (branche `bot/oled-triple-face`, plan verrouillé)
+
+Le dépôt compile, par défaut, **trois SSD1306 I2C**. L’ancien visage GC9A01 reste derrière `#define FACE_KIND FACE_GC9A01` dans `config.h`. L’API (`faceBegin`, `faceSet`, `faceTick`, `faceMoodName`) et les 7 humeurs sont inchangées. **Compilé deux fois, pas flashé. Commit local seulement, pas poussé.**
+
+| Élément | Détail | Source |
+|---|---|---|
+| Pilote par défaut | `Adafruit_SSD1306` + `Adafruit_GFX` (I2C, 128×64) | `firmware/elonman_body/face.h` |
+| Bus | I2C0 (`Wire`) : œil gauche 0x3C + œil droit 0x3D ; I2C1 (`Wire1`) : bouche 0x3C | `config.h` |
+| Broches OLED | I2C0 SDA **13** SCL **14** ; I2C1 SDA **17** SCL **18** ; 400 kHz | `config.h` |
+| Broches servos | pan **GPIO 4**, gauche **5**, droite **6** | `config.h`, `docs/03-wiring.md` |
+| Broches GC9A01 (inutilisées) | SCK **12**, MOSI **11**, CS **10**, DC **9**, RST **8**, BL **7** — laissées libres | `config.h` |
+| Carte | ESP32-S3, **USB CDC On Boot : Enabled** | `docs/04-firmware.md` |
+| Compilation | `arduino-cli`, FQBN `esp32:esp32:esp32s3:CDCOnBoot=cdc`, ESP32 core 3.3.12 | 25 nov. 2026, recompilé vers 13 h 50 |
+| Résultat | **PASS** : 364 685 octets (27 %) flash, 24 848 octets (7 %) RAM. Aucun flash. | — |
+| FW_VERSION | `0.1.1-oled3` | `config.h` |
+
+### Visage confirmé (photo Pascal, 13 h 38)
+
+**ELEGOO, paquet de 3, 0,96 po, SSD1306, I2C, 4 broches (GND VCC SCL SDA)**, acheté sur Amazon le 20 nov. 2026. Les 3 vont à Elon Man. La mallette n’en a besoin d’aucun (chrono = TM1637). PCB typique 27×27 mm, zone active ≈ 22×11 mm.
+
+Pour le bus : déplacer le pont d’adresse 0x78 → 0x7A (0x3C → 0x3D) sur **un** module (œil droit). Pas de multiplexeur. Alim. **3,3 V** seulement, ≈ 60–120 mA pour les trois. Trou de visage 62 mm : oui, avec un **nouveau cache à 3 fenêtres** (headers vers l’extérieur). Rendu : visière monochrome, pas un disque couleur 240×240.
+
+Câblage : I2C0 SDA 13 / SCL 14 (yeux) ; I2C1 SDA 17 / SCL 18 (bouche) ; œil G 0x3C, œil D 0x3D, bouche 0x3C. Éviter 0/3/45/46, 35–37, 19–20, 43–44, et 4/5/6 (servos).
+
+---
+
+## 1. Tableau inventaire (chaque ligne du BOM)
+
+Légende : **HAVE** = déjà en main et libre pour ce projet ; **PARTIAL** = en partie, ou en conflit d’affectation ; **NEED** = à acheter.
+
+| Groupe | Pièce BOM | Qté | Statut | Source / note |
+|---|---|---|---|---|
+| head | Écran rond 2,1 po + ESP32-S3 intégré | 1 | — | *Non retenu* (option « big face »). |
+| head | **BUDGET : ESP32-S3 DevKit** | 1 | **PARTIAL** | **3× DORHEA ESP32-S3 N16R8** libérées de RuView. 2 cartes prévues pour la mallette (option A) ; **la 3e est en réserve** et peut aller à Elon Man. Les autres ESP32 sont pris (APRS, wifi-radar, CYD mallette). **Conflit à confirmer** : voir §3. |
+| head | **Visage : 3× OLED ELEGOO 0,96 po SSD1306 I2C** | 3 | **HAVE** (confirmé) | Photo 25 nov. 13 h 38. Paquet de 3 acheté le 20 nov. 2026. Tous à Elon Man. GC9A01 **retiré**. |
+| head | Petite webcam USB 1080p | 1 | **NEED** | Aucune webcam USB libre documentée. À sortir du boîtier pour le logement de la tête. |
+| neck | Servo MG996R (pan) | 1 | **NEED** | Les SG90 restent à la mallette. Pas un remplaçant. |
+| neck | Servo micro MG90S métal (tiges nod/tilt) | 2 | **NEED** | Pas de MG90S en stock. |
+| neck | Tige acier ou laiton 2 mm, 100 mm | 2 | **NEED** | Rien d’en stock pour ce rôle. |
+| neck | Chappe / rotule M2 (ball link) | 4 | **NEED** | Aucune mention en inventaire. |
+| neck | Roulement 608 | 1 | **NEED** | Aucune mention en inventaire. |
+| voice | Haut-parleur-micro USB avec annulation d’écho | 1 | **NEED** | Les HP de la mallette ne sont pas un speakerphone USB. |
+| power | Alim. 5 V 4 A (jack ou bornier) | 1 | **NEED** | Les LM2596 3 A ne remplacent pas un bloc 4 A pour les pics des 3 servos. Ne pas alimenter les servos par l’USB de la carte. |
+| power | Condensateur 1000 µF, 10 V ou plus | 1 | **NEED** | Aucun pack en stock documenté. |
+| power | Hub USB alimenté 4 ports | 1 | **PARTIAL** (facultatif) | Inutile si le PC Ubuntu a 3 ports alimentés (carte + caméra + speakerphone). |
+| power | Fils Dupont + plaque d’essai + gaine thermo | 1 | **PARTIAL** | Fil silicone : **HAVE**. Dupont probable, non confirmé. Plaque d’essai : non vue. |
+| print | PLA ou PETG rouge, 350 g | 1 bobine | **NEED** | AMS : blanc, vert, orange seulement. |
+| print | PLA noir, 120 g | 1 bobine | **NEED** | Pas de noir documenté dans l’AMS. |
+| print | PLA or ou jaune, 20 g | 1 | **PARTIAL** | Chevrons possibles en orange (déjà en AMS). |
+| print | PETG n’importe quelle couleur, 60 g | 1 bobine | **NEED** | Joug et supports de servos. |
+| fasteners | Kit vis M2 + M3 et inserts thermofusibles M3 | 1 | **NEED** | Aussi sur la liste mallette du 24 nov. Un seul kit pour les **deux** projets. |
+| print (nouveau) | Cache / bague de visage à 3 fenêtres | 1 | **NEED** (impression, pas un achat) | La bague ronde actuelle (`face_d = 62`) est pour un GC9A01. Impression 3D doit redessiner le cache. |
+
+Outils déjà là (hors BOM) : Bambu P1S Combo + AMS, pied à coulisse Kynup, Pascal est électronicien.
+
+---
+
+## 2. À acheter (NEED seulement) — Amazon.ca, Prime de préférence
+
+Prix relus le 25 nov. 2026 vers 13 h 50 (heure de Toronto, UTC-5). Une ligne = la proposition retenue.
+
+**Retiré :** écran Waveshare GC9A01 [B08V5538C6](https://www.amazon.ca/dp/B08V5538C6) (32,99 $) et l’alternative CANADUINO. Pas de multiplexeur TCA9548A.
+
+**Remplacé aujourd’hui (meilleures pages Prime / avis) :**
+
+- Alim. 5 V 4 A : l’ancien Dpofirs [B0DL5P1V1D](https://www.amazon.ca/dp/B0DL5P1V1D) (12,22 $, **0 avis**) est remplacé par **Arkare** (15,99 $, 4,1★ / 66, Amazon’s Choice, expédié par Amazon).
+- Tiges 2 mm : l’ancien uxcell [B098KDK2H6](https://www.amazon.ca/dp/B098KDK2H6) (10,09 $, **sans avis**) est remplacé par **MECCANIXITY** 8× 2×100 mm (10,79 $, 4,4★ / 102, Amazon’s Choice, longueur déjà à 100 mm).
+
+| # | Pièce | Proposition | Lien | Prix CA$ | Notes | Avis | Prime / envoi |
+|---|---|---|---|---|---|---|---|
+| 1 | Webcam USB 1080p | Logitech Brio 101 | [B0BXGFFSL1](https://www.amazon.ca/dp/B0BXGFFSL1) | **34,99** | Vendue et expédiée par Amazon.ca. **À sortir du boîtier.** La box a vu 4,30 $ de livraison (session sans Prime) : le compte Prime de Pascal devrait l’annuler, à confirmer au panier. | 4,4★ / **8 199** | Expédié / vendu par Amazon.ca |
+| 2 | MG996R | Miuzei, **paquet de 2** (1 + rechange) | [B0BZ4QMSM2](https://www.amazon.ca/dp/B0BZ4QMSM2) | **22,99** | Métal, 15,2 kg·cm @ 6 V. Amazon’s Choice. | 4,4★ / **167** | Expédié par Amazon, vendu par Miuzeipro |
+| 3 | MG90S métal ×2 | Miuzei, **paquet de 4** | [B0CP98TZJ2](https://www.amazon.ca/dp/B0CP98TZJ2) | **24,99** | 2,0 kg·cm, 180°. Plus d’avertissement de zone sur la page relue. Confirmer quand même l’adresse de Pascal. | 4,5★ / **837** | Expédié par Amazon, vendu par Miuzeipro |
+| 4 | Tiges 2 mm × 100 mm | MECCANIXITY, **8** tiges laiton Ø 2 mm × 100 mm | [B0DRPD1DVG](https://www.amazon.ca/dp/B0DRPD1DVG) | **10,79** | Longueur déjà bonne (2 suffisent, 6 de rab). Amazon’s Choice. ~10 en stock au relevé. Les 102 avis peuvent inclure d’autres cotes de la fiche. | 4,4★ / **102** | Expédié par Amazon, vendu par MECCANIXITY |
+| 5 | Rotules M2 ×4 | uxcell, **5** chappes métal M2 | [B07Q2WQ1RP](https://www.amazon.ca/dp/B07Q2WQ1RP) | **13,99** | Besoin + 1 de rab. Un avis US : rotule un peu lâche. 4 restantes au relevé. | 4,1★ / **36** | Expédié par Amazon, vendu par Amadeo City |
+| 6 | Roulement 608 | E-TING, **20× 608-2RS** (8×22×7 mm) | [B0CWL9JQ2P](https://www.amazon.ca/dp/B0CWL9JQ2P) | **10,99** | 1 suffit ; bon ratio. Amazon’s Choice. | 4,6★ / **132** | Expédié par Amazon, vendu par Magic Red |
+| 7 | Speakerphone USB + AEC | EMEET M1A, USB-C/A, Zoom certified | [B09WWYKP42](https://www.amazon.ca/dp/B09WWYKP42) | **53,68** (prix Prime exclusif ; 69,99 $ hors Prime) | Nécessaire au *barge-in*. | 4,4★ / **478** | Expédié par Amazon, vendu par EMEET Direct CA, **prix Prime** |
+| 8 | Alim. 5 V 4 A | Arkare, 5 V 4 A, 8 embouts (dont 5,5×2,1 mm et bornier), centre + | [B0F23XPCJ6](https://www.amazon.ca/dp/B0F23XPCJ6) | **15,99** | Amazon’s Choice. Un paragraphe de la fiche écrit « DC 20 V » par erreur : **mesurer 5 V** à vide et sous charge avant les servos. Polarité centre +. | 4,1★ / **66** | Expédié par Amazon, vendu par Arkare-US |
+| 9 | Condensateur 1000 µF ≥ 10 V | ALLECIN, **10× 1000 µF 25 V** | [B0CMQC14TZ](https://www.amazon.ca/dp/B0CMQC14TZ) | **12,99** | 1 pour Elon Man, le reste utile (mallette aussi). Amazon’s Choice. | 4,7★ / **145** | Expédié par Amazon, vendu par ALLECIN E.C. CA |
+| 10 | PLA rouge ~350 g | ELEGOO PLA RFID 1,75 mm, 1 kg, rouge | [B0FZVFD7KL](https://www.amazon.ca/dp/B0FZVFD7KL) | **20,39** | Le RFID est pour Elegoo Canvas, **pas** l’AMS Bambu : on charge quand même en PLA. Bobine à adapter / rembobiner. | 4,6★ / **1 602** | Expédié par Amazon, vendu par ELEGOO Official CA |
+| 11 | PLA noir ~120 g | ELEGOO PLA 1,75 mm, 1 kg, noir | [B0D421Q2Q2](https://www.amazon.ca/dp/B0D421Q2Q2) | **19,99** | Amazon’s Choice. Même note de bobine AMS. | 4,7★ / **4 153** | Expédié par Amazon, vendu par ELEGOO Official CA |
+| 12 | PETG ~60 g (joug, supports) | ELEGOO PETG 1,75 mm, 1 kg, noir | [B0D41Y3WWZ](https://www.amazon.ca/dp/B0D41Y3WWZ) | **17,84** (prix Prime exclusif ; 20,99 $ hors Prime) | Fiche : compatible P1S. N’importe quelle couleur suffit. | 4,5★ / **2 397** | Expédié par Amazon, vendu par ELEGOO Official CA, **prix Prime** |
+| 13 | Kit vis M2/M3 | LuKaiSen 2404 pces, M2–M5, tête bombée noire 10.9 | [B0FLQGZ9RP](https://www.amazon.ca/dp/B0FLQGZ9RP) | **24,19** (prix Prime exclusif ; 30,24 $ hors Prime) | **Déjà recommandé pour la mallette** le 24 nov. Un seul achat pour les deux projets. | 4,6★ / **1 615** | Expédié par Amazon, vendu par Yuezhong Store, **prix Prime** |
+| 14 | Inserts M3 | *Budget Elon Man :* CANIPHA 100 pces laiton | [B0CH32W3W5](https://www.amazon.ca/dp/B0CH32W3W5) | **10,49** | Avis CA utiles. Un avis : plus courts que du M3×4×5 (plutôt ~M3×3×5). | 4,5★ / **98** | Expédié par Amazon, vendu par KXINHUI |
+| 14b | *Si achat aussi pour la mallette* | ruthex Voron M3×5×4, 100 pces | [B0CDH36ZMX](https://www.amazon.ca/dp/B0CDH36ZMX) | **32,71** | Cote des plans mallette. Offre principale : vendeur tiers (CA - Best Deals), livr. 30 nov.–2 déc., **pas clairement Prime**. Une offre Fasteners Pro expédiée par Amazon a existé. **Prendre ruthex OU CANIPHA, pas les deux.** | 4,9★ / **220** | Offre 32,71 $ : pas clairement Prime |
+
+### Optionnel (pas dans le total recommandé)
+
+| Pièce | Proposition | Lien | Prix | Note |
+|---|---|---|---|---|
+| PLA or, 20 g (chevrons) | ELEGOO PLA Silk Gold 1 kg | [B0C8J61SRT](https://www.amazon.ca/dp/B0C8J61SRT) | 27,96 $, 4,8★ / 1 056 (prix antérieur, non relue à 13 h 50) | On peut imprimer les chevrons en **orange déjà en AMS**. |
+| Hub USB 4 ports alimenté | — | — | — | Facultatif sur le PC de bureau. |
+| Mux I2C TCA9548A | Walfront, 5 pièces | [B0BRYB8DGQ](https://www.amazon.ca/dp/B0BRYB8DGQ) | 11,30 $, 4,0★ / 1 avis | Inutile : un pont d’adresse suffit. Qualité douteuse. |
+
+---
+
+## 3. Conflits et questions ouvertes
+
+1. **ESP32-S3 (conflit mallette).** Pascal a 3 DORHEA N16R8. La mallette réserve **2 cartes** (option A) et garde **la 3e en réserve**. Elon Man peut prendre cette 3e carte si l’option A tient toujours. À confirmer.
+
+2. **Servos SG90.** Ils restent à la mallette (trappes).
+
+3. **Visserie / inserts.** Le kit LuKaiSen + inserts est aussi sur la liste mallette du 24 nov. **Un seul achat pour les deux projets.** CANIPHA suffit à Elon Man ; ruthex M3×5×4 est la cote mallette (offre moins clairement Prime).
+
+4. **Alim. Arkare.** Bien mieux documentée que l’ancienne (0 avis), mais mesurer 5 V et la polarité centre + avant les servos. Un paragraphe de la fiche mentionne 20 V par erreur.
+
+5. **Livraison.** Confirmer dans le compte Prime : Brio 101 (la box a vu 4,30 $), Miuzei MG90S, et le reste, vers l’adresse de Pascal.
+
+6. **Chevrons or.** Premier tirage possible en orange (AMS).
+
+7. **Hub USB.** Inutile si le PC Ubuntu a assez de ports alimentés.
+
+8. **Bobines Elegoo dans l’AMS.** Adaptateur de bobine carton, ou rembobiner sur une bobine Bambu vide.
+
+9. **Nouveau cache de visage.** Impression 3D doit redessiner la bague (3 fenêtres, headers vers l’extérieur). Ne pas imprimer la bague ronde actuelle pour ce visage.
+
+---
+
+## 4. Totaux (propositions retenues, avant taxes)
+
+**Panier recommandé** (Brio 101, Miuzei 2× MG996R, Miuzei 4× MG90S, tiges MECCANIXITY, rotules, roulements, EMEET M1A au prix Prime 53,68 $, alim. Arkare 5 V 4 A, condensateurs, 3 filaments Elegoo, LuKaiSen, inserts CANIPHA) :
+
+**294,30 $ CA** avant taxes, soit **≈ 332,56 $ CA** avec TVH 13 % (Ontario).
+
+C’est 32,99 $ de moins que le premier panier avec l’écran rond (322,82 $), et 4,47 $ de plus que le panier intermédiaire 289,83 $ (meilleure alim. et meilleures tiges).
+
+Variantes :
+
+- Si le kit vis + inserts est déjà acheté pour la mallette : retirer 24,19 + 10,49 = **259,62 $** (≈ 293,37 $ taxes incluses).
+- Si inserts ruthex (mallette + robot) à la place de CANIPHA : +22,22 $, total **316,52 $** (≈ 357,67 $ taxes incluses). L’offre ruthex à 32,71 $ n’est pas clairement Prime.
+- PLA or en option : +27,96 $ (prix non relue à 13 h 50).
+
+Le speakerphone et la webcam pèsent le plus. La tête réutilise une S3 déjà là et les trois OLED déjà là.
+
+---
+
+*Rédigé pour Chef de cabinet / Impression 3D / Pascal. Aucun achat, aucune commande. Firmware compilé sur `bot/oled-triple-face`, non flashé, commit local seulement, non poussé.*

@@ -1,6 +1,8 @@
 // Elon Man body firmware
 // Board: ESP32-S3 (Arduino core 3.x), "USB CDC On Boot: Enabled"
-// Libraries: ESP32Servo, ArduinoJson (7.x), GFX Library for Arduino (Arduino_GFX)
+// Libraries: ESP32Servo, ArduinoJson (7.x),
+//   FACE_OLED3: Adafruit_SSD1306 + Adafruit_GFX + Adafruit BusIO
+//   FACE_GC9A01: GFX Library for Arduino (Arduino_GFX)
 //
 // Protocol: one JSON object per line over USB serial at 115200.
 //   {"cmd":"ping"}

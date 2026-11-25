@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.1.1-oled3"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -26,7 +26,30 @@
 #define TILT_MIN -20
 #define TILT_MAX  20
 
-// GC9A01 240x240 round display on SPI (budget build).
+// Face hardware. FACE_OLED3 = three 0.96in SSD1306 (2 eyes + mouth).
+// FACE_GC9A01 = original 1.28in round colour panel.
+#define FACE_OLED3  1
+#define FACE_GC9A01 0
+#ifndef FACE_KIND
+#define FACE_KIND FACE_OLED3
+#endif
+
+// Three I2C OLEDs, no mux: I2C0 carries left 0x3C + right 0x3D
+// (move the 0x78/0x7A jumper on one module). I2C1 carries the mouth at 0x3C.
+// Pins avoid servos 4/5/6, former TFT 7-12 (left free for a later GC9A01),
+// USB 19/20, UART0 43/44, strapping 0/3/45/46, and octal PSRAM 35-37.
+#define OLED_I2C0_SDA 13
+#define OLED_I2C0_SCL 14
+#define OLED_I2C1_SDA 17
+#define OLED_I2C1_SCL 18
+#define OLED_I2C_HZ   400000UL   // try 1000000UL only on a short, well-pulled bus
+#define OLED_ADDR_EYE_L 0x3C
+#define OLED_ADDR_EYE_R 0x3D
+#define OLED_ADDR_MOUTH 0x3C
+#define OLED_W 128
+#define OLED_H 64
+
+// GC9A01 240x240 round display on SPI (budget build, FACE_KIND == FACE_GC9A01).
 // For a board with a built-in screen, replace the display setup in face.h
 // with the bus/panel lines from the vendor's Arduino_GFX example.
 #define TFT_SCK  12

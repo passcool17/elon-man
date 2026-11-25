@@ -1,122 +1,298 @@
 #pragma once
-// Seven faces drawn with Arduino_GFX. Redraws only when something changes.
+// Face API used by elonman_body.ino: faceBegin, faceSet, faceTick, faceMoodName.
+// FACE_KIND in config.h selects three monochrome OLEDs or the original GC9A01.
 
-#include <Arduino_GFX_Library.h>
+#include <Arduino.h>
 #include "config.h"
 
-#define C_BG    0x0000
-#define C_EYE   0xFFFF
-#define C_CYAN  0x07FF
-#define C_GOLD  0xFE60
-#define C_RED   0xF800
-#define C_DIM   0x4208
+enum FaceMood : uint8_t { FACE_SLEEP, FACE_IDLE, FACE_LISTEN, FACE_THINK, FACE_TALK, FACE_HAPPY, FACE_ALERT };
 
-Arduino_DataBus *faceBus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
-Arduino_GFX *gfx = new Arduino_GC9A01(faceBus, TFT_RST, 0, true);
+static FaceMood gMood = FACE_SLEEP;
+static uint32_t gMoodAt = 0;
 
-enum Mood { M_SLEEP, M_IDLE, M_LISTEN, M_THINK, M_TALK, M_HAPPY, M_ALERT };
-static const char *MOOD_NAMES[] = {"sleep", "idle", "listen", "think", "talk", "happy", "alert"};
-
-static Mood mood = M_SLEEP;
-static bool dirty = true;
-static uint32_t nextBlink = 0, blinkUntil = 0, lastAnim = 0;
-static int animStep = 0;
-static int W = 240, H = 240;
-
-const char *faceMoodName() { return MOOD_NAMES[mood]; }
-
-void faceBegin() {
-  if (TFT_BL >= 0) { pinMode(TFT_BL, OUTPUT); digitalWrite(TFT_BL, HIGH); }
-  gfx->begin();
-  W = gfx->width();
-  H = gfx->height();
-  gfx->fillScreen(C_BG);
+static const char *moodName(FaceMood m) {
+  switch (m) {
+    case FACE_SLEEP:  return "sleep";
+    case FACE_IDLE:   return "idle";
+    case FACE_LISTEN: return "listen";
+    case FACE_THINK:  return "think";
+    case FACE_TALK:   return "talk";
+    case FACE_HAPPY:  return "happy";
+    case FACE_ALERT:  return "alert";
+  }
+  return "?";
 }
 
-bool faceSet(const char *name) {
-  for (int i = 0; i < 7; i++) {
-    if (!strcmp(name, MOOD_NAMES[i])) {
-      mood = (Mood)i;
-      dirty = true;
-      animStep = 0;
-      return true;
-    }
-  }
+static bool parseMood(const char *s, FaceMood &out) {
+  if (!strcmp(s, "sleep"))  { out = FACE_SLEEP;  return true; }
+  if (!strcmp(s, "idle"))   { out = FACE_IDLE;   return true; }
+  if (!strcmp(s, "listen")) { out = FACE_LISTEN; return true; }
+  if (!strcmp(s, "think"))  { out = FACE_THINK;  return true; }
+  if (!strcmp(s, "talk"))   { out = FACE_TALK;   return true; }
+  if (!strcmp(s, "happy"))  { out = FACE_HAPPY;  return true; }
+  if (!strcmp(s, "alert"))  { out = FACE_ALERT;  return true; }
   return false;
 }
 
-static void eyes(uint16_t c, int h, int dy = 0) {
-  int ew = W / 7, gap = W / 5, cy = H / 2 - H / 12 + dy;
-  gfx->fillRoundRect(W / 2 - gap - ew / 2, cy - h / 2, ew, h, ew / 3, c);
-  gfx->fillRoundRect(W / 2 + gap - ew / 2, cy - h / 2, ew, h, ew / 3, c);
-}
+#if FACE_KIND == FACE_OLED3
 
-static void ring(uint16_t c) {
-  for (int i = 0; i < 4; i++) gfx->drawCircle(W / 2, H / 2, W / 2 - 3 - i, c);
-}
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
 
-static void drawMood(bool blink) {
-  gfx->fillScreen(C_BG);
-  int eh = blink ? 6 : H / 4;
-  switch (mood) {
-    case M_SLEEP:
-      eyes(C_DIM, 6);
-      gfx->setTextColor(C_DIM);
-      gfx->setTextSize(3);
-      gfx->setCursor(W * 2 / 3, H / 5);
-      gfx->print("z");
-      break;
-    case M_IDLE:
-      eyes(C_EYE, eh);
-      break;
-    case M_LISTEN:
-      eyes(C_CYAN, blink ? 6 : H / 4 + 10);
-      ring(C_CYAN);
-      break;
-    case M_THINK:
-      eyes(C_EYE, H / 6, -H / 14);
-      for (int i = 0; i < 3; i++)
-        gfx->fillCircle(W / 2 - 24 + i * 24, H * 3 / 4, i == animStep % 3 ? 7 : 4, C_GOLD);
-      break;
-    case M_TALK: {
-      eyes(C_EYE, eh);
-      int mh = 6 + (animStep % 4) * 8;
-      gfx->fillRoundRect(W / 2 - W / 8, H * 3 / 4 - mh / 2, W / 4, mh, 4, C_GOLD);
-      break;
-    }
-    case M_HAPPY: {
-      int gap = W / 5, cy = H / 2 - H / 12;
-      for (int t = 0; t < 6; t++) {
-        gfx->drawCircle(W / 2 - gap, cy + 14, 22 - t, C_GOLD);
-        gfx->drawCircle(W / 2 + gap, cy + 14, 22 - t, C_GOLD);
-      }
-      gfx->fillRect(0, cy + 14, W, 30, C_BG);  // keep only the top arcs: ^ ^
-      break;
-    }
-    case M_ALERT:
-      eyes(C_RED, H / 4 + 10);
-      ring(C_RED);
-      break;
+// If a panel is blank or has a 2-column shift, it is likely SH1106, not SSD1306.
+// Swap the constructor (Adafruit_SH1106G / U8g2 SH1106) and keep these addresses.
+
+static Adafruit_SSD1306 eyeL(OLED_W, OLED_H, &Wire, -1);
+static Adafruit_SSD1306 eyeR(OLED_W, OLED_H, &Wire, -1);
+static Adafruit_SSD1306 mouth(OLED_W, OLED_H, &Wire1, -1);
+static bool gFaceOk = false;
+static uint8_t gBlink = 0;   // 0 open, 1 closing, 2 closed, 3 opening
+static uint32_t gAnimAt = 0;
+static uint8_t gTalkFrame = 0;
+
+static void drawOneEye(Adafruit_SSD1306 &d, int lookY, uint8_t lid) {
+  d.clearDisplay();
+  const int cx = OLED_W / 2;
+  const int cy = OLED_H / 2 + lookY;
+  const bool invert = (gMood == FACE_ALERT);
+  d.invertDisplay(invert);
+
+  if (gMood == FACE_SLEEP || lid >= 2) {
+    d.fillRoundRect(cx - 28, cy - 2, 56, 4, 1, SSD1306_WHITE);
+  } else if (gMood == FACE_HAPPY) {
+    d.drawLine(cx - 26, cy + 2, cx - 10, cy - 8, SSD1306_WHITE);
+    d.drawLine(cx - 10, cy - 8, cx + 6, cy + 2, SSD1306_WHITE);
+    d.drawLine(cx - 24, cy + 3, cx - 10, cy - 6, SSD1306_WHITE);
+    d.drawLine(cx - 10, cy - 6, cx + 4, cy + 3, SSD1306_WHITE);
+    d.drawLine(cx + 8, cy + 2, cx + 24, cy + 2, SSD1306_WHITE);
+  } else {
+    int eh = (gMood == FACE_LISTEN) ? 36 : 28;
+    if (lid == 1 || lid == 3) eh = 8;
+    int ew = (gMood == FACE_LISTEN) ? 44 : 40;
+    d.fillRoundRect(cx - ew / 2, cy - eh / 2, ew, eh, eh / 2, SSD1306_WHITE);
+    int iris = (gMood == FACE_LISTEN) ? 10 : 8;
+    d.fillCircle(cx, cy, iris, SSD1306_BLACK);
+    d.fillCircle(cx - 2, cy - 2, 2, SSD1306_WHITE);
   }
+  d.display();
 }
 
-void faceTick() {
+static void drawMouth() {
+  mouth.clearDisplay();
+  mouth.invertDisplay(gMood == FACE_ALERT);
+  const int cx = OLED_W / 2;
+  const int cy = OLED_H / 2;
+
+  if (gMood == FACE_SLEEP) {
+    mouth.setTextColor(SSD1306_WHITE);
+    mouth.setTextSize(3);
+    mouth.setCursor(cx - 8, cy - 12);
+    mouth.print("z");
+  } else if (gMood == FACE_THINK) {
+    uint32_t phase = (millis() - gMoodAt) / 280;
+    for (int i = 0; i < 3; i++) {
+      int r = ((phase % 3) == (uint32_t)i) ? 6 : 3;
+      mouth.fillCircle(cx - 22 + i * 22, cy, r, SSD1306_WHITE);
+    }
+  } else if (gMood == FACE_TALK) {
+    int h = 8 + (gTalkFrame % 4) * 7;
+    mouth.fillRoundRect(cx - 28, cy - h / 2, 56, h, 6, SSD1306_WHITE);
+  } else if (gMood == FACE_HAPPY) {
+    mouth.fillCircle(cx, cy - 4, 22, SSD1306_WHITE);
+    mouth.fillCircle(cx, cy - 10, 22, SSD1306_BLACK);
+    mouth.fillRect(0, 0, OLED_W, cy - 4, SSD1306_BLACK);
+  } else if (gMood == FACE_ALERT) {
+    mouth.fillRoundRect(cx - 30, cy - 10, 60, 20, 4, SSD1306_WHITE);
+  } else if (gMood == FACE_LISTEN) {
+    mouth.fillRoundRect(cx - 24, cy - 5, 48, 10, 4, SSD1306_WHITE);
+  } else {
+    mouth.fillRoundRect(cx - 22, cy - 2, 44, 5, 2, SSD1306_WHITE);
+  }
+  mouth.display();
+}
+
+static void drawFace() {
+  if (!gFaceOk) return;
+  int lookY = (gMood == FACE_THINK) ? -8 : 0;
+  uint8_t lid = (gMood == FACE_SLEEP) ? 2 : gBlink;
+  drawOneEye(eyeL, lookY, lid);
+  drawOneEye(eyeR, lookY, lid);
+  drawMouth();
+}
+
+inline void faceBegin() {
+  Wire.begin(OLED_I2C0_SDA, OLED_I2C0_SCL, OLED_I2C_HZ);
+  Wire1.begin(OLED_I2C1_SDA, OLED_I2C1_SCL, OLED_I2C_HZ);
+  bool okL = eyeL.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_EYE_L);
+  bool okR = eyeR.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_EYE_R);
+  bool okM = mouth.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_MOUTH);
+  gFaceOk = okL && okR && okM;
+  if (!gFaceOk) {
+    Serial.printf("oled begin L=%d R=%d M=%d (check 0x3C/0x3D jumper and wiring)\n",
+                  okL, okR, okM);
+  }
+  eyeL.setRotation(0);
+  eyeR.setRotation(0);
+  mouth.setRotation(0);
+  gMoodAt = millis();
+  drawFace();
+}
+
+inline bool faceSet(const char *name) {
+  FaceMood m;
+  if (!parseMood(name, m)) return false;
+  gMood = m;
+  gMoodAt = millis();
+  gBlink = 0;
+  gTalkFrame = 0;
+  gAnimAt = millis();
+  drawFace();
+  return true;
+}
+
+inline const char *faceMoodName() { return moodName(gMood); }
+
+inline void faceTick() {
+  if (!gFaceOk) return;
   uint32_t now = millis();
-  bool canBlink = (mood == M_IDLE || mood == M_LISTEN || mood == M_TALK);
-  if (canBlink && now > nextBlink) {
-    blinkUntil = now + 120;
-    nextBlink = now + 2500 + random(3000);
-    dirty = true;
+  if (gMood != FACE_SLEEP && now - gAnimAt > 140) {
+    gAnimAt = now;
+    if (gMood == FACE_IDLE || gMood == FACE_LISTEN || gMood == FACE_HAPPY) {
+      gBlink = (gBlink + 1) & 3;
+    } else {
+      gBlink = 0;
+    }
+    if (gMood == FACE_TALK) gTalkFrame++;
+    drawFace();
+  } else if (gMood == FACE_THINK && now - gAnimAt > 140) {
+    gAnimAt = now;
+    drawFace();
   }
-  if ((mood == M_TALK || mood == M_THINK) && now - lastAnim > 140) {
-    lastAnim = now;
-    animStep++;
-    dirty = true;
-  }
-  static bool wasBlinking = false;
-  bool blinking = now < blinkUntil;
-  if (blinking != wasBlinking) { dirty = true; wasBlinking = blinking; }
-  if (!dirty) return;
-  dirty = false;
-  drawMood(blinking);
 }
+
+#else  // FACE_GC9A01
+
+#include <Arduino_GFX_Library.h>
+
+static Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
+static Arduino_GFX *gfx = new Arduino_GC9A01(bus, TFT_RST, 0, true);
+
+static uint16_t COL_BG, COL_FACE, COL_EYE, COL_MOUTH, COL_RING, COL_GOLD, COL_ALERT;
+static uint8_t gBlink = 0;
+static uint32_t gAnimAt = 0;
+static uint8_t gTalkFrame = 0;
+
+static void palette() {
+  COL_BG    = gfx->color565(8, 10, 16);
+  COL_FACE  = gfx->color565(28, 36, 52);
+  COL_EYE   = gfx->color565(220, 235, 255);
+  COL_MOUTH = gfx->color565(180, 200, 220);
+  COL_RING  = gfx->color565(80, 200, 255);
+  COL_GOLD  = gfx->color565(230, 190, 80);
+  COL_ALERT = gfx->color565(220, 50, 40);
+}
+
+static void drawEye(int cx, int cy, int lookX, int lookY) {
+  int r = 22;
+  if (gMood == FACE_SLEEP || gBlink == 2) {
+    gfx->fillCircle(cx, cy, r, COL_FACE);
+    gfx->fillRoundRect(cx - 18, cy - 2, 36, 4, 2, COL_EYE);
+    return;
+  }
+  int irisR = (gMood == FACE_LISTEN) ? 10 : 8;
+  int lid = (gBlink == 1 || gBlink == 3) ? r / 2 : r;
+  gfx->fillCircle(cx, cy, r, COL_FACE);
+  gfx->fillCircle(cx, cy, lid, COL_EYE);
+  gfx->fillCircle(cx + lookX, cy + lookY, irisR, COL_BG);
+  gfx->fillCircle(cx + lookX - 2, cy + lookY - 2, 2, COL_EYE);
+}
+
+static void drawMouth() {
+  int cx = 120, cy = 168;
+  if (gMood == FACE_SLEEP) {
+    gfx->setTextColor(COL_MOUTH);
+    gfx->setTextSize(3);
+    gfx->setCursor(cx - 8, cy - 10);
+    gfx->print("z");
+  } else if (gMood == FACE_THINK) {
+    uint32_t phase = (millis() - gMoodAt) / 280;
+    for (int i = 0; i < 3; i++) {
+      int r = ((phase % 3) == (uint32_t)i) ? 6 : 3;
+      gfx->fillCircle(cx - 22 + i * 22, cy, r, COL_GOLD);
+    }
+  } else if (gMood == FACE_TALK) {
+    int h = 8 + (gTalkFrame % 4) * 6;
+    gfx->fillRoundRect(cx - 28, cy - h / 2, 56, h, 8, COL_MOUTH);
+  } else if (gMood == FACE_HAPPY) {
+    gfx->fillCircle(cx, cy - 4, 22, COL_MOUTH);
+    gfx->fillCircle(cx, cy - 10, 22, COL_FACE);
+  } else if (gMood == FACE_ALERT) {
+    gfx->fillRoundRect(cx - 30, cy - 8, 60, 16, 4, COL_ALERT);
+  } else {
+    gfx->fillRoundRect(cx - 22, cy - 3, 44, 6, 3, COL_MOUTH);
+  }
+}
+
+static void drawFace() {
+  gfx->fillScreen(COL_BG);
+  gfx->fillCircle(120, 120, 100, COL_FACE);
+  uint16_t ring = COL_RING;
+  if (gMood == FACE_LISTEN) ring = COL_RING;
+  else if (gMood == FACE_ALERT) ring = COL_ALERT;
+  else if (gMood == FACE_HAPPY) ring = COL_GOLD;
+  else ring = gfx->color565(40, 50, 70);
+  if (gMood == FACE_LISTEN || gMood == FACE_ALERT || gMood == FACE_HAPPY)
+    gfx->drawCircle(120, 120, 108, ring);
+
+  int lookX = 0, lookY = 0;
+  if (gMood == FACE_THINK) lookY = -6;
+
+  drawEye(78, 108, lookX, lookY);
+  drawEye(162, 108, lookX, lookY);
+  drawMouth();
+}
+
+inline void faceBegin() {
+  if (TFT_BL >= 0) {
+    pinMode(TFT_BL, OUTPUT);
+    digitalWrite(TFT_BL, HIGH);
+  }
+  gfx->begin();
+  palette();
+  gMoodAt = millis();
+  drawFace();
+}
+
+inline bool faceSet(const char *name) {
+  FaceMood m;
+  if (!parseMood(name, m)) return false;
+  gMood = m;
+  gMoodAt = millis();
+  gBlink = 0;
+  gTalkFrame = 0;
+  gAnimAt = millis();
+  drawFace();
+  return true;
+}
+
+inline const char *faceMoodName() { return moodName(gMood); }
+
+inline void faceTick() {
+  uint32_t now = millis();
+  if (gMood != FACE_SLEEP && now - gAnimAt > 140) {
+    gAnimAt = now;
+    if (gMood == FACE_IDLE || gMood == FACE_LISTEN || gMood == FACE_HAPPY) {
+      gBlink = (gBlink + 1) & 3;
+    } else {
+      gBlink = 0;
+    }
+    if (gMood == FACE_TALK) gTalkFrame++;
+    drawFace();
+  } else if (gMood == FACE_THINK && now - gAnimAt > 140) {
+    gAnimAt = now;
+    drawFace();
+  }
+}
+
+#endif
