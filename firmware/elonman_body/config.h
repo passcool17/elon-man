@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.2-oled4"
+#define FW_VERSION "0.1.3-oled3"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -27,15 +27,15 @@
 #define TILT_MAX  20
 
 // Face hardware.
-// FACE_OLED4 = four 0.96in SSD1306 (2 eyes + 2 mouth halves as 256x64).
-// FACE_OLED3 = three 0.96in SSD1306 (2 eyes + 1 mouth). Use this if a 4th
-//              module is not found. Pascal's count is still unconfirmed.
+// FACE_OLED3 = three 0.96in SSD1306 (2 eyes + 1 mouth). Default, Pascal 26 Nov 07:26.
+// FACE_OLED4 = four 0.96in SSD1306 (2 eyes + 2 mouth halves as 256x64). Optional;
+//              the 4th module is a spare.
 // FACE_GC9A01 = original 1.28in round colour panel.
 #define FACE_OLED4  2
 #define FACE_OLED3  1
 #define FACE_GC9A01 0
 #ifndef FACE_KIND
-#define FACE_KIND FACE_OLED4
+#define FACE_KIND FACE_OLED3
 #endif
 
 // Two hardware I2C buses, no mux.

@@ -3,10 +3,11 @@
 25 novembre 2026, ~13 h 45 (heure de Toronto, UTC-5).
 **Mis à jour vers 13 h 50**, après la photo de Pascal (13 h 38) : les 3 OLED du paquet du 20 nov. sont confirmés. Le plan **FACE_OLED3** était alors verrouillé.
 **Mis à jour le 26 nov. 2026 vers 6 h 10** (heure de Toronto, UTC-5) : Pascal (via Chef, 6 h 00) dit avoir **4** OLED ELEGOO 0,96 po. **Écart de compte : ne pas le tenir pour acquis.** Le firmware a un mode **FACE_OLED4** (défaut) ; revenir à `FACE_OLED3` s’il n’y a que 3 modules.
+**Mis à jour le 26 nov. 2026, 7 h 26** (heure de Toronto, UTC-5) : décision **finale** de Pascal : visage = **3 OLED** (2 yeux + 1 bouche). Le 4e (kit de départ) est une **rechange**. Défaut firmware : `FACE_OLED3`. `FACE_OLED4` reste une option.
 
 Comparaison du [BOM.csv](BOM.csv) et de `docs/01-parts.md` avec l’inventaire connu de Pascal. **Rien n’a été acheté. Aucune carte de commande.** Prix Amazon.ca **revérifiés le 25 nov. 2026 vers 13 h 50**.
 
-Tête retenue : **BUDGET**, visage proposé = **4× OLED ELEGOO 0,96 po SSD1306 I2C 4 broches** (2 yeux + 2 demi-bouches en 256×64), **sous réserve du 4e module**, sur une ESP32-S3 DevKit. L’écran rond GC9A01 1,28 po est **retiré de la liste d’achat**. La passerelle tourne sur le **PC Ubuntu** (`pascoul-pc-rtx2070`), pas sur un Mac : le hub USB « un seul câble vers le Mac » est facultatif.
+Tête retenue : **BUDGET**, visage = **3× OLED ELEGOO 0,96 po SSD1306 I2C 4 broches** (2 yeux + 1 bouche), sur une ESP32-S3 DevKit. Le 4e module est une rechange (`FACE_OLED4` optionnel). L’écran rond GC9A01 1,28 po est **retiré de la liste d’achat**. La passerelle tourne sur le **PC Ubuntu** (`pascoul-pc-rtx2070`), pas sur un Mac : le hub USB « un seul câble vers le Mac » est facultatif.
 
 Prix **avant taxes**. En Ontario, ajouter la TVH 13 %. Les prix Prime exclusifs sont indiqués. Livraison et stock à reconfirmer dans le compte Prime de Pascal (le navigateur de la box n’est pas à son adresse).
 
@@ -14,19 +15,19 @@ Prix **avant taxes**. En Ontario, ajouter la TVH 13 %. Les prix Prime exclusifs 
 
 ## 0. Firmware (branche `bot/oled-triple-face`, plan verrouillé)
 
-Le dépôt compile, par défaut, **FACE_OLED4** (quatre SSD1306 I2C). `FACE_OLED3` (trois dalles) et `FACE_GC9A01` restent des options dans `config.h`. L’API (`faceBegin`, `faceSet`, `faceTick`, `faceMoodName`) et les 7 humeurs sont inchangées. **Compilé, pas flashé. Commit local seulement, pas poussé.**
+Le dépôt compile, par défaut, **FACE_OLED3** (trois SSD1306 I2C). `FACE_OLED4` (quatre dalles, bouche double) et `FACE_GC9A01` restent des options dans `config.h`. L’API (`faceBegin`, `faceSet`, `faceTick`, `faceMoodName`) et les 7 humeurs sont inchangées. Câblage : [FACE-OLED-cablage.md](FACE-OLED-cablage.md). **Compilé, pas flashé. Commit local seulement, pas poussé.**
 
 | Élément | Détail | Source |
 |---|---|---|
 | Pilote par défaut | `Adafruit_SSD1306` + `Adafruit_GFX` (I2C, 128×64) | `firmware/elonman_body/face.h` |
-| Bus | I2C0 (`Wire`) : œil G 0x3C + œil D 0x3D ; I2C1 (`Wire1`) : bouche G 0x3C + bouche D 0x3D (FACE_OLED4) | `config.h` |
+| Bus (défaut OLED3) | I2C0 (`Wire`) : œil G 0x3C + œil D 0x3D ; I2C1 (`Wire1`) : bouche 0x3C seulement | `config.h`, [FACE-OLED-cablage.md](FACE-OLED-cablage.md) |
 | Broches OLED | I2C0 SDA **13** SCL **14** ; I2C1 SDA **17** SCL **18** ; 400 kHz | `config.h` |
 | Broches servos | pan **GPIO 4**, gauche **5**, droite **6** | `config.h`, `docs/03-wiring.md` |
 | Broches GC9A01 (inutilisées) | SCK **12**, MOSI **11**, CS **10**, DC **9**, RST **8**, BL **7** — laissées libres | `config.h` |
 | Carte | ESP32-S3, **USB CDC On Boot : Enabled** | `docs/04-firmware.md` |
-| Compilation | `arduino-cli`, FQBN `esp32:esp32:esp32s3:CDCOnBoot=cdc`, ESP32 core 3.3.12 | 26 nov. 2026, ~6 h 10, FACE_OLED4 |
-| Résultat | **PASS** : 366 049 octets (27 %) flash, 24 968 octets (7 %) RAM globale. Tampons écran sur le tas (~4×1 Ko + toile bouche 2 Ko). Aucun flash. | — |
-| FW_VERSION | `0.1.2-oled4` | `config.h` |
+| Compilation | `arduino-cli`, FQBN `esp32:esp32:esp32s3:CDCOnBoot=cdc`, ESP32 core 3.3.12 | 26 nov. 2026, ~7 h 30, défaut FACE_OLED3 + option FACE_OLED4 |
+| Résultat | **PASS** les deux. Défaut FACE_OLED3 : 364 697 octets (27 %) flash, 24 848 octets (7 %) RAM. Option FACE_OLED4 : 366 049 octets (27 %) flash, 24 968 octets (7 %) RAM. Aucun flash. | 26 nov. 7 h 28 |
+| FW_VERSION | `0.1.3-oled3` | `config.h` |
 
 ### Visage OLED — écart de compte (ne pas l’assumer)
 
@@ -59,7 +60,7 @@ Légende : **HAVE** = déjà en main et libre pour ce projet ; **PARTIAL** = en 
 |---|---|---|---|---|
 | head | Écran rond 2,1 po + ESP32-S3 intégré | 1 | — | *Non retenu* (option « big face »). |
 | head | **BUDGET : ESP32-S3 DevKit** | 1 | **PARTIAL** | **3× DORHEA ESP32-S3 N16R8** libérées de RuView. 2 cartes prévues pour la mallette (option A) ; **la 3e est en réserve** et peut aller à Elon Man. Les autres ESP32 sont pris (APRS, wifi-radar, CYD mallette). **Conflit à confirmer** : voir §3. |
-| head | **Visage : OLED ELEGOO 0,96 po SSD1306 I2C** | 3 confirmés, **4 selon Pascal** | **HAVE** (écart de compte) | Paquet de 3 acheté le 20 nov., photo 25 nov. 13 h 38. Pascal (Chef, 26 nov. 6 h 00) dit 4. Ne pas assumer le 4e. Tous à Elon Man. GC9A01 **retiré**. |
+| head | **Visage : 3× OLED ELEGOO 0,96 po SSD1306 I2C** + 1 rechange | 4 en stock, **3 sur le visage** | **HAVE** (décision 7 h 26) | Paquet de 3 (20 nov.) + 1 du kit de départ (confirmé 6 h 17). Visage = 2 yeux + 1 bouche (`FACE_OLED3`). Le 4e est une rechange (`FACE_OLED4` optionnel). GC9A01 **retiré**. |
 | head | Petite webcam USB 1080p | 1 | **NEED** | Aucune webcam USB libre documentée. À sortir du boîtier pour le logement de la tête. |
 | neck | Servo MG996R (pan) | 1 | **NEED** | Les SG90 restent à la mallette. Pas un remplaçant. |
 | neck | Servo micro MG90S métal (tiges nod/tilt) | 2 | **NEED** | Pas de MG90S en stock. |
@@ -75,8 +76,9 @@ Légende : **HAVE** = déjà en main et libre pour ce projet ; **PARTIAL** = en 
 | print | PLA noir, 120 g | 1 bobine | **NEED** | Pas de noir documenté dans l’AMS. |
 | print | PLA or ou jaune, 20 g | 1 | **PARTIAL** | Chevrons possibles en orange (déjà en AMS). |
 | print | PETG n’importe quelle couleur, 60 g | 1 bobine | **NEED** | Joug et supports de servos. |
-| fasteners | Kit vis M2 + M3 et inserts thermofusibles M3 | 1 | **NEED** | Aussi sur la liste mallette du 24 nov. Un seul kit pour les **deux** projets. |
-| print (nouveau) | Cache / bague de visage à **4 fenêtres** (ou 3 si le 4e OLED manque) | 1 | **NEED** (impression, pas un achat) | La bague ronde actuelle (`face_d = 62`) est pour un GC9A01. FACE_OLED4 : 4 fenêtres + joint ~5 mm au milieu de la bouche. Ne pas relancer Impression 3D ici, seulement le signaler. |
+| fasteners | Kit vis M2 + M3 et inserts thermofusibles M3 | 1 | **HAVE** (commandé 25 nov., partagé mallette) | LuKaiSen M2–M5 + inserts M3 déjà commandés pour la mallette le 25 nov. 2026, stock partagé. Le kit M6 BESITU **ne les remplace pas**. |
+| fasteners | Kit BESITU M6, 510 pces, tête bombée hex, acier 12.9 zingué noir | 1 | **HAVE** (26 nov., 6 h 43) | M6×10 22, M6×12 20, M6×14 18, M6×16 16, M6×20 15, M6×25 13, M6×30 12, M6×35 10, écrous 128, rondelles plates 128, Grower 128. Voir mise à jour 6 h 43. **Aucun achat retiré.** |
+| print (nouveau) | Cache / bague de visage à **3 fenêtres** | 1 | **NEED** (impression, pas un achat) | print-v2 variante 3 OLED, yeux entraxe **28,6 mm** (option B, confirmé dans les fichiers, aucun conflit). La bague ronde GC9A01 n’est plus le visage retenu. |
 
 Outils déjà là (hors BOM) : Bambu P1S Combo + AMS, pied à coulisse Kynup, Pascal est électronicien.
 
@@ -139,9 +141,9 @@ Prix relus le 25 nov. 2026 vers 13 h 50 (heure de Toronto, UTC-5). Une ligne = l
 
 8. **Bobines Elegoo dans l’AMS.** Adaptateur de bobine carton, ou rembobiner sur une bobine Bambu vide.
 
-9. **Nouveau cache de visage.** Impression 3D devra un cache à **4 fenêtres** si FACE_OLED4 est retenu (joint ~5 mm entre les demi-bouches), ou à 3 fenêtres si on reste à 3 dalles. Ne pas les relancer ici. Ne pas imprimer la bague ronde actuelle.
+9. **Nouveau cache de visage.** Décision 7 h 26 : cache à **3 fenêtres**, yeux à **28,6 mm** d’entraxe (print-v2 option B, cote vérifiée). Ne pas imprimer la bague ronde ni la variante 4 fenêtres, sauf si Pascal revient à FACE_OLED4.
 
-10. **Nombre d’OLED.** Recouper le 4e module (photo, tiroir, ou l’ancien « 1 + paquet de 3 »). Sans le 4e, revenir à `FACE_KIND FACE_OLED3`. Vérifier les pastilles 0x78/0x7A au dos des quatre.
+10. **4e OLED.** Confirmé (kit de départ). C’est une **rechange**. Un seul pont d’adresse à déplacer : œil droit 0x78 → 0x7A. La bouche reste à 0x3C, sans pont.
 
 ---
 
@@ -180,3 +182,39 @@ Question Pascal (via Chef, 6 h 00) : 4 OLED, 2 yeux + bouche double 256×64.
 - **Écart de compte :** nos dossiers et la photo du 25 nov. disent **3** (paquet du 20 nov.). Pascal dit **4**. Ne pas assumer. FACE_OLED4 est le défaut du firmware ; `FACE_OLED3` reste compilable.
 - **Firmware :** `FACE_OLED4` dans `config.h` / `face.h` (toile 256×64 découpée en deux 128×64). Compilé `esp32:esp32:esp32s3:CDCOnBoot=cdc`, **PASS** (366 049 / 24 968). Non flashé, commit local seulement, non poussé.
 - **Achat :** aucun pour cette idée.
+
+
+## Confirmation 26 nov. 2026, 6 h 17 (heure de Toronto)
+Pascal confirme : 4 écrans OLED 0,96" (le pack de 3 + 1 venant du kit de départ). FACE_OLED4 reste le mode par défaut. Écart de quantité réglé.
+
+## Mise à jour 26 nov. 2026, 6 h 43 (heure de Toronto, UTC-5)
+
+Pascal possède un **kit BESITU M6, 510 pièces**, tête bombée hexagonale, acier allié **12.9**, zingué noir :
+
+- Vis : M6×10 **22**, M6×12 **20**, M6×14 **18**, M6×16 **16**, M6×20 **15**, M6×25 **13**, M6×30 **12**, M6×35 **10** (126 vis).
+- Écrous **128**, rondelles plates **128**, Grower **128**. Total 126+128+128+128 = **510**.
+
+**Aucun composant du plan déplacé. Aucun achat.** Le kit est en stock, partagé mallette / Elon Man.
+
+### Peut-il remplacer un achat prévu ? Non, aucun article du panier ne tombe.
+
+| Article prévu | Verdict |
+|---|---|
+| LuKaiSen M2–M5 [B0FLQGZ9RP](https://www.amazon.ca/dp/B0FLQGZ9RP) | **Non.** Déjà commandé le 25 nov. pour la mallette, partagé. Les vis de servos, OLED, cornes du joug (trous Ø 2,2 mm) et inserts M3 exigent du **M2/M3**. Une vis M6 (Ø 6 mm, tête beaucoup plus grosse) ne passe pas dans ces trous. |
+| Inserts M3 CANIPHA / HANGLIFE / ruthex | **Non.** Un insert M3 et une vis M6 ne vont pas ensemble. Les inserts M3 déjà commandés restent nécessaires. |
+| Roulement 608 (E-TING 608-2RS [B0CWL9JQ2P](https://www.amazon.ca/dp/B0CWL9JQ2P) ; QWORK 608ZZ déjà commandé le 25 nov.) | **Pas un axe direct.** Un 608 a un alésage de **8 mm**. Une vis M6 fait **6 mm**. Pour s’en servir d’axe, il faudrait une bague / un manchon imprimé Ø ext. 8 mm / Ø int. 6 mm, ou une vis **M8** (absente de ce kit). Le roulement reste nécessaire ; le M6 ne le remplace pas. |
+| Joug / base Elon Man | Le joug a des vis de corne Ø 2,2 (M2) et des trous de bras Ø 3,2 (M3). La lèvre de la base reçoit des **inserts M3** (`docs/02-print.md`). Trop petit pour du M6, et on ne redessine rien. |
+| Tiges 2 mm et rotules M2 | Sans rapport avec du M6. |
+
+Usage possible plus tard, **seulement si un nouveau trou est dessiné** (pas maintenant) : boulon de structure dans un bossage PETG épais. Ce n’est dans aucun plan actuel.
+
+**Total Elon Man :** inchangé. Le kit M6 n’enlève aucune ligne encore à acheter (alim. 5 V 4 A, condensateurs, filaments, haut-parleur USB éventuel). LuKaiSen, inserts, tiges, rotules, 608 et MG996R étaient déjà traités dans la mise à jour du 25 nov.
+
+## Décision finale 26 nov. 2026, 7 h 26 (heure de Toronto, UTC-5)
+
+Pascal : visage Elon Man = **3 OLED** (2 yeux + 1 bouche), pas 4. Le 4e reste en **rechange**.
+
+- Firmware : défaut `FACE_KIND FACE_OLED3` (`FW_VERSION` `0.1.3-oled3`). `FACE_OLED4` et `FACE_GC9A01` restent compilables. Câblage : [FACE-OLED-cablage.md](FACE-OLED-cablage.md). Compilations **PASS** : OLED3 364 697 / 24 848 ; OLED4 366 049 / 24 968.
+- Pont : **un seul**, sur l’œil droit (0x78 → 0x7A, adresse 0x3D). Œil gauche et bouche restent à 0x3C. I2C0 GPIO 13/14 (yeux), I2C1 GPIO 17/18 (bouche seule).
+- print-v2 : entraxe des yeux **28,6 mm** (option B), vérifié dans `elonman_v2.py` et `oled_layout.json`. Aucun conflit, fichiers d’impression non modifiés.
+- Aucun achat, rien flashé, commit local seulement.

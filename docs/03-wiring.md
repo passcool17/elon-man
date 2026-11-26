@@ -23,12 +23,21 @@
    RST  ─────────────  GPIO 8
    BL   ─────────────  GPIO 7  (or 3.3V)
 
+   OLED 0.96in (default FACE_OLED3, 3 panels)
+   All VCC ──────────  3.3V     All GND ──────────  GND
+   Left eye  0x3C  ─┐
+   Right eye 0x3D  ─┴─ I2C0  SDA GPIO 13, SCL GPIO 14
+                    (move 0x78→0x7A jumper on the RIGHT eye only)
+   Mouth     0x3C  ─── I2C1  SDA GPIO 17, SCL GPIO 18
+                    (no jumper; mouth is alone on this bus)
+
    ESP32-S3 USB-C ──┐
    USB webcam ──────┼── powered USB hub ── one cable ── Mac
    USB speakerphone ┘
 ```
 
 Pins are set in [../firmware/elonman_body/config.h](../firmware/elonman_body/config.h). Change them there if your board is different.
+The default face is three monochrome OLEDs, not the GC9A01. Full address table, jumper and 3.3 V notes: [../hardware/FACE-OLED-cablage.md](../hardware/FACE-OLED-cablage.md). The GC9A01 pins (7–12) stay free.
 
 ## Rules
 
