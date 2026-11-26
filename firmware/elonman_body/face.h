@@ -34,18 +34,27 @@ static bool parseMood(const char *s, FaceMood &out) {
   return false;
 }
 
-#if FACE_KIND == FACE_OLED3
+#if FACE_KIND == FACE_OLED3 || FACE_KIND == FACE_OLED4
 
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#if FACE_KIND == FACE_OLED4
+#include <string.h>
+#endif
 
 // If a panel is blank or has a 2-column shift, it is likely SH1106, not SSD1306.
 // Swap the constructor (Adafruit_SH1106G / U8g2 SH1106) and keep these addresses.
 
 static Adafruit_SSD1306 eyeL(OLED_W, OLED_H, &Wire, -1);
 static Adafruit_SSD1306 eyeR(OLED_W, OLED_H, &Wire, -1);
+#if FACE_KIND == FACE_OLED4
+static Adafruit_SSD1306 mouthL(OLED_W, OLED_H, &Wire1, -1);
+static Adafruit_SSD1306 mouthR(OLED_W, OLED_H, &Wire1, -1);
+static GFXcanvas1 mouthCanvas(OLED_MOUTH_W, OLED_H);
+#else
 static Adafruit_SSD1306 mouth(OLED_W, OLED_H, &Wire1, -1);
+#endif
 static bool gFaceOk = false;
 static uint8_t gBlink = 0;   // 0 open, 1 closing, 2 closed, 3 opening
 static uint32_t gAnimAt = 0;
@@ -75,9 +84,57 @@ static void drawOneEye(Adafruit_SSD1306 &d, int lookY, uint8_t lid) {
     d.fillCircle(cx, cy, iris, SSD1306_BLACK);
     d.fillCircle(cx - 2, cy - 2, 2, SSD1306_WHITE);
   }
-  d.display();
 }
 
+#if FACE_KIND == FACE_OLED4
+// Split a 256x64 1-bit canvas into the two 128x64 mouth panels.
+// Adafruit_GFX and Adafruit_SSD1306 use the same packed row layout.
+static void blitMouthHalves() {
+  const uint8_t *src = mouthCanvas.getBuffer();
+  uint8_t *left = mouthL.getBuffer();
+  uint8_t *right = mouthR.getBuffer();
+  for (int y = 0; y < OLED_H; y++) {
+    memcpy(left + y * 16, src + y * 32, 16);
+    memcpy(right + y * 16, src + y * 32 + 16, 16);
+  }
+}
+
+static void drawMouth() {
+  mouthCanvas.fillScreen(SSD1306_BLACK);
+  const int cx = OLED_MOUTH_W / 2;
+  const int cy = OLED_H / 2;
+  const bool invert = (gMood == FACE_ALERT);
+  mouthL.invertDisplay(invert);
+  mouthR.invertDisplay(invert);
+
+  if (gMood == FACE_SLEEP) {
+    mouthCanvas.setTextColor(SSD1306_WHITE);
+    mouthCanvas.setTextSize(3);
+    mouthCanvas.setCursor(cx - 8, cy - 12);
+    mouthCanvas.print("z");
+  } else if (gMood == FACE_THINK) {
+    uint32_t phase = (millis() - gMoodAt) / 280;
+    for (int i = 0; i < 3; i++) {
+      int r = ((phase % 3) == (uint32_t)i) ? 6 : 3;
+      mouthCanvas.fillCircle(cx - 44 + i * 44, cy, r, SSD1306_WHITE);
+    }
+  } else if (gMood == FACE_TALK) {
+    int h = 10 + (gTalkFrame % 4) * 8;
+    mouthCanvas.fillRoundRect(cx - 70, cy - h / 2, 140, h, 8, SSD1306_WHITE);
+  } else if (gMood == FACE_HAPPY) {
+    mouthCanvas.fillCircle(cx, cy - 2, 44, SSD1306_WHITE);
+    mouthCanvas.fillCircle(cx, cy - 14, 44, SSD1306_BLACK);
+    mouthCanvas.fillRect(0, 0, OLED_MOUTH_W, cy - 2, SSD1306_BLACK);
+  } else if (gMood == FACE_ALERT) {
+    mouthCanvas.fillRoundRect(cx - 72, cy - 12, 144, 24, 6, SSD1306_WHITE);
+  } else if (gMood == FACE_LISTEN) {
+    mouthCanvas.fillRoundRect(cx - 56, cy - 6, 112, 12, 4, SSD1306_WHITE);
+  } else {
+    mouthCanvas.fillRoundRect(cx - 52, cy - 3, 104, 6, 2, SSD1306_WHITE);
+  }
+  blitMouthHalves();
+}
+#else
 static void drawMouth() {
   mouth.clearDisplay();
   mouth.invertDisplay(gMood == FACE_ALERT);
@@ -109,7 +166,21 @@ static void drawMouth() {
   } else {
     mouth.fillRoundRect(cx - 22, cy - 2, 44, 5, 2, SSD1306_WHITE);
   }
+}
+#endif
+
+static void flushFace() {
+  // Sequential I2C writes. Each 128x64 frame is ~25 ms at 400 kHz, so four
+  // panels take ~100 ms (~10 fps), which fits the 140 ms animation tick.
+  // The two buses can later flush in parallel (~50 ms, ~20 fps) with two tasks.
+  eyeL.display();
+  eyeR.display();
+#if FACE_KIND == FACE_OLED4
+  mouthL.display();
+  mouthR.display();
+#else
   mouth.display();
+#endif
 }
 
 static void drawFace() {
@@ -119,6 +190,7 @@ static void drawFace() {
   drawOneEye(eyeL, lookY, lid);
   drawOneEye(eyeR, lookY, lid);
   drawMouth();
+  flushFace();
 }
 
 inline void faceBegin() {
@@ -126,15 +198,27 @@ inline void faceBegin() {
   Wire1.begin(OLED_I2C1_SDA, OLED_I2C1_SCL, OLED_I2C_HZ);
   bool okL = eyeL.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_EYE_L);
   bool okR = eyeR.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_EYE_R);
+#if FACE_KIND == FACE_OLED4
+  bool okMl = mouthL.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_MOUTH);
+  bool okMr = mouthR.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_MOUTH_R);
+  gFaceOk = okL && okR && okMl && okMr;
+  if (!gFaceOk) {
+    Serial.printf("oled begin eyeL=%d eyeR=%d mouthL=%d mouthR=%d (check 0x3C/0x3D jumpers)\n",
+                  okL, okR, okMl, okMr);
+  }
+  mouthL.setRotation(0);
+  mouthR.setRotation(0);
+#else
   bool okM = mouth.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_MOUTH);
   gFaceOk = okL && okR && okM;
   if (!gFaceOk) {
     Serial.printf("oled begin L=%d R=%d M=%d (check 0x3C/0x3D jumper and wiring)\n",
                   okL, okR, okM);
   }
+  mouth.setRotation(0);
+#endif
   eyeL.setRotation(0);
   eyeR.setRotation(0);
-  mouth.setRotation(0);
   gMoodAt = millis();
   drawFace();
 }

@@ -1,11 +1,12 @@
 # Elon Man — inventaire Pascal vs BOM (tête BUDGET, visage OLED3)
 
 25 novembre 2026, ~13 h 45 (heure de Toronto, UTC-5).
-**Mis à jour vers 13 h 50**, après la photo de Pascal (13 h 38) : les 3 OLED sont confirmés. Le plan **FACE_OLED3** est verrouillé.
+**Mis à jour vers 13 h 50**, après la photo de Pascal (13 h 38) : les 3 OLED du paquet du 20 nov. sont confirmés. Le plan **FACE_OLED3** était alors verrouillé.
+**Mis à jour le 26 nov. 2026 vers 6 h 10** (heure de Toronto, UTC-5) : Pascal (via Chef, 6 h 00) dit avoir **4** OLED ELEGOO 0,96 po. **Écart de compte : ne pas le tenir pour acquis.** Le firmware a un mode **FACE_OLED4** (défaut) ; revenir à `FACE_OLED3` s’il n’y a que 3 modules.
 
 Comparaison du [BOM.csv](BOM.csv) et de `docs/01-parts.md` avec l’inventaire connu de Pascal. **Rien n’a été acheté. Aucune carte de commande.** Prix Amazon.ca **revérifiés le 25 nov. 2026 vers 13 h 50**.
 
-Tête retenue : **BUDGET**, visage = **3× OLED ELEGOO 0,96 po SSD1306 I2C 4 broches** (2 yeux + 1 bouche), déjà en stock, sur une ESP32-S3 DevKit. L’écran rond GC9A01 1,28 po est **retiré de la liste d’achat**. La passerelle tourne sur le **PC Ubuntu** (`pascoul-pc-rtx2070`), pas sur un Mac : le hub USB « un seul câble vers le Mac » est facultatif.
+Tête retenue : **BUDGET**, visage proposé = **4× OLED ELEGOO 0,96 po SSD1306 I2C 4 broches** (2 yeux + 2 demi-bouches en 256×64), **sous réserve du 4e module**, sur une ESP32-S3 DevKit. L’écran rond GC9A01 1,28 po est **retiré de la liste d’achat**. La passerelle tourne sur le **PC Ubuntu** (`pascoul-pc-rtx2070`), pas sur un Mac : le hub USB « un seul câble vers le Mac » est facultatif.
 
 Prix **avant taxes**. En Ontario, ajouter la TVH 13 %. Les prix Prime exclusifs sont indiqués. Livraison et stock à reconfirmer dans le compte Prime de Pascal (le navigateur de la box n’est pas à son adresse).
 
@@ -13,27 +14,40 @@ Prix **avant taxes**. En Ontario, ajouter la TVH 13 %. Les prix Prime exclusifs 
 
 ## 0. Firmware (branche `bot/oled-triple-face`, plan verrouillé)
 
-Le dépôt compile, par défaut, **trois SSD1306 I2C**. L’ancien visage GC9A01 reste derrière `#define FACE_KIND FACE_GC9A01` dans `config.h`. L’API (`faceBegin`, `faceSet`, `faceTick`, `faceMoodName`) et les 7 humeurs sont inchangées. **Compilé deux fois, pas flashé. Commit local seulement, pas poussé.**
+Le dépôt compile, par défaut, **FACE_OLED4** (quatre SSD1306 I2C). `FACE_OLED3` (trois dalles) et `FACE_GC9A01` restent des options dans `config.h`. L’API (`faceBegin`, `faceSet`, `faceTick`, `faceMoodName`) et les 7 humeurs sont inchangées. **Compilé, pas flashé. Commit local seulement, pas poussé.**
 
 | Élément | Détail | Source |
 |---|---|---|
 | Pilote par défaut | `Adafruit_SSD1306` + `Adafruit_GFX` (I2C, 128×64) | `firmware/elonman_body/face.h` |
-| Bus | I2C0 (`Wire`) : œil gauche 0x3C + œil droit 0x3D ; I2C1 (`Wire1`) : bouche 0x3C | `config.h` |
+| Bus | I2C0 (`Wire`) : œil G 0x3C + œil D 0x3D ; I2C1 (`Wire1`) : bouche G 0x3C + bouche D 0x3D (FACE_OLED4) | `config.h` |
 | Broches OLED | I2C0 SDA **13** SCL **14** ; I2C1 SDA **17** SCL **18** ; 400 kHz | `config.h` |
 | Broches servos | pan **GPIO 4**, gauche **5**, droite **6** | `config.h`, `docs/03-wiring.md` |
 | Broches GC9A01 (inutilisées) | SCK **12**, MOSI **11**, CS **10**, DC **9**, RST **8**, BL **7** — laissées libres | `config.h` |
 | Carte | ESP32-S3, **USB CDC On Boot : Enabled** | `docs/04-firmware.md` |
-| Compilation | `arduino-cli`, FQBN `esp32:esp32:esp32s3:CDCOnBoot=cdc`, ESP32 core 3.3.12 | 25 nov. 2026, recompilé vers 13 h 50 |
-| Résultat | **PASS** : 364 685 octets (27 %) flash, 24 848 octets (7 %) RAM. Aucun flash. | — |
-| FW_VERSION | `0.1.1-oled3` | `config.h` |
+| Compilation | `arduino-cli`, FQBN `esp32:esp32:esp32s3:CDCOnBoot=cdc`, ESP32 core 3.3.12 | 26 nov. 2026, ~6 h 10, FACE_OLED4 |
+| Résultat | **PASS** : 366 049 octets (27 %) flash, 24 968 octets (7 %) RAM globale. Tampons écran sur le tas (~4×1 Ko + toile bouche 2 Ko). Aucun flash. | — |
+| FW_VERSION | `0.1.2-oled4` | `config.h` |
 
-### Visage confirmé (photo Pascal, 13 h 38)
+### Visage OLED — écart de compte (ne pas l’assumer)
 
-**ELEGOO, paquet de 3, 0,96 po, SSD1306, I2C, 4 broches (GND VCC SCL SDA)**, acheté sur Amazon le 20 nov. 2026. Les 3 vont à Elon Man. La mallette n’en a besoin d’aucun (chrono = TM1637). PCB typique 27×27 mm, zone active ≈ 22×11 mm.
+| Source | Compte | Détail |
+|---|---|---|
+| Achat Amazon, 20 nov. 2026 | **3** | Paquet ELEGOO 0,96 po SSD1306 I2C 4 broches (GND VCC SCL SDA). |
+| Photo Pascal, 25 nov. 13 h 38 | **3** | Même paquet, confirmé. Plan FACE_OLED3 alors verrouillé. |
+| Notes antérieures (16 nov., mallette) | « 4 déjà en stock » / « 1 + un paquet de 3 » | Possible 4e module plus ancien, **jamais photographié dans ce fil**. |
+| Pascal via Chef, 26 nov. 6 h 00 | **4** | « il a 4 ELEGOO 0,96 po ». **Pas encore recoupé** avec une photo ou un lieu. |
 
-Pour le bus : déplacer le pont d’adresse 0x78 → 0x7A (0x3C → 0x3D) sur **un** module (œil droit). Pas de multiplexeur. Alim. **3,3 V** seulement, ≈ 60–120 mA pour les trois. Trou de visage 62 mm : oui, avec un **nouveau cache à 3 fenêtres** (headers vers l’extérieur). Rendu : visière monochrome, pas un disque couleur 240×240.
+Les 3 (ou 4) vont à Elon Man. La mallette n’en a besoin d’aucun (chrono = TM1637). PCB typique 27×27 mm, zone active ≈ 22×11 mm. **SPI exclu** : ce sont des modules I2C 4 broches.
 
-Câblage : I2C0 SDA 13 / SCL 14 (yeux) ; I2C1 SDA 17 / SCL 18 (bouche) ; œil G 0x3C, œil D 0x3D, bouche 0x3C. Éviter 0/3/45/46, 35–37, 19–20, 43–44, et 4/5/6 (servos).
+**Pont d’adresse (sources réelles).** Le wiki ELEGOO (I2C OLED) : l’adresse dépend de SA0. SA0 bas = 0x3C (écriture 8 bits 0x78, défaut ~90 % des modules 0,96 po) ; SA0 haut = 0x3D (0x7A). « Most modules reserve the SA0 solder pad. Shorting this pad switches the I2C address. » Les pastilles au dos sont souvent marquées 0x78 / 0x7A (résistance 0 Ω à déplacer). Pascal doit vérifier les 4 dos. S’il manque le pont sur un module, on ne peut pas mettre deux dalles sur le même bus sans mux.
+
+**FACE_OLED4, sans achat et sans mux** (si les 4 modules et 2 ponts sont là) : I2C0 SDA 13 / SCL 14 = œil G 0x3C + œil D 0x3D ; I2C1 SDA 17 / SCL 18 = bouche G 0x3C + bouche D 0x3D. Deux modules à restrapper (un œil, une demi-bouche). Mêmes broches, servos 4/5/6 inchangés. Alim. **3,3 V** seulement. Courant typique 20–30 mA par dalle, plus en blanc plein : **≈ 80–160 mA** pour quatre, dans la capacité du régulateur 3,3 V du DevKit. Rappel I2C : deux modules par bus, pull-ups en parallèle ~2,4 kΩ, correct à 400 kHz.
+
+**Cadence.** Une trame 128×64 = 1 Ko ≈ 25 ms à 400 kHz. Deux dalles par bus ~50 ms. Les deux bus écrits l’un après l’autre : **~100 ms, ≈ 10 im/s**, assez pour le tick d’animation de 140 ms. En parallèle (deux tâches, un bus chacun) : ~50 ms, ≈ 20 im/s. 800 kHz / 1 MHz est possible sur un faisceau court, non garanti sur ces modules (SSD1306 I2C officiel souvent 400 kHz). Tampons : 4×1 Ko + toile bouche 2 Ko sur le tas, négligeable sur le S3 N16R8.
+
+**Encombrement, trou 62 mm.** Deux PCB bouche côte à côte = 54 mm de large, ça passe dans le cercle, mais la zone active fait 22 mm : **joint visible d’environ 5 mm** entre les deux demi-bouches si les circuits se touchent. Impression 3D devra un **cache à 4 fenêtres**, plus le cache à 3 fenêtres déjà signalé. Ne pas les relancer ici : juste le noter. Headers vers l’extérieur (yeux haut / côtés, bouches bas). Si le 4e module n’existe pas, rester sur FACE_OLED3 et le cache à 3 fenêtres.
+
+Câblage à éviter inchangé : 0/3/45/46, 35–37, 19–20, 43–44, et 4/5/6 (servos).
 
 ---
 
@@ -45,7 +59,7 @@ Légende : **HAVE** = déjà en main et libre pour ce projet ; **PARTIAL** = en 
 |---|---|---|---|---|
 | head | Écran rond 2,1 po + ESP32-S3 intégré | 1 | — | *Non retenu* (option « big face »). |
 | head | **BUDGET : ESP32-S3 DevKit** | 1 | **PARTIAL** | **3× DORHEA ESP32-S3 N16R8** libérées de RuView. 2 cartes prévues pour la mallette (option A) ; **la 3e est en réserve** et peut aller à Elon Man. Les autres ESP32 sont pris (APRS, wifi-radar, CYD mallette). **Conflit à confirmer** : voir §3. |
-| head | **Visage : 3× OLED ELEGOO 0,96 po SSD1306 I2C** | 3 | **HAVE** (confirmé) | Photo 25 nov. 13 h 38. Paquet de 3 acheté le 20 nov. 2026. Tous à Elon Man. GC9A01 **retiré**. |
+| head | **Visage : OLED ELEGOO 0,96 po SSD1306 I2C** | 3 confirmés, **4 selon Pascal** | **HAVE** (écart de compte) | Paquet de 3 acheté le 20 nov., photo 25 nov. 13 h 38. Pascal (Chef, 26 nov. 6 h 00) dit 4. Ne pas assumer le 4e. Tous à Elon Man. GC9A01 **retiré**. |
 | head | Petite webcam USB 1080p | 1 | **NEED** | Aucune webcam USB libre documentée. À sortir du boîtier pour le logement de la tête. |
 | neck | Servo MG996R (pan) | 1 | **NEED** | Les SG90 restent à la mallette. Pas un remplaçant. |
 | neck | Servo micro MG90S métal (tiges nod/tilt) | 2 | **NEED** | Pas de MG90S en stock. |
@@ -62,7 +76,7 @@ Légende : **HAVE** = déjà en main et libre pour ce projet ; **PARTIAL** = en 
 | print | PLA or ou jaune, 20 g | 1 | **PARTIAL** | Chevrons possibles en orange (déjà en AMS). |
 | print | PETG n’importe quelle couleur, 60 g | 1 bobine | **NEED** | Joug et supports de servos. |
 | fasteners | Kit vis M2 + M3 et inserts thermofusibles M3 | 1 | **NEED** | Aussi sur la liste mallette du 24 nov. Un seul kit pour les **deux** projets. |
-| print (nouveau) | Cache / bague de visage à 3 fenêtres | 1 | **NEED** (impression, pas un achat) | La bague ronde actuelle (`face_d = 62`) est pour un GC9A01. Impression 3D doit redessiner le cache. |
+| print (nouveau) | Cache / bague de visage à **4 fenêtres** (ou 3 si le 4e OLED manque) | 1 | **NEED** (impression, pas un achat) | La bague ronde actuelle (`face_d = 62`) est pour un GC9A01. FACE_OLED4 : 4 fenêtres + joint ~5 mm au milieu de la bouche. Ne pas relancer Impression 3D ici, seulement le signaler. |
 
 Outils déjà là (hors BOM) : Bambu P1S Combo + AMS, pied à coulisse Kynup, Pascal est électronicien.
 
@@ -125,7 +139,9 @@ Prix relus le 25 nov. 2026 vers 13 h 50 (heure de Toronto, UTC-5). Une ligne = l
 
 8. **Bobines Elegoo dans l’AMS.** Adaptateur de bobine carton, ou rembobiner sur une bobine Bambu vide.
 
-9. **Nouveau cache de visage.** Impression 3D doit redessiner la bague (3 fenêtres, headers vers l’extérieur). Ne pas imprimer la bague ronde actuelle pour ce visage.
+9. **Nouveau cache de visage.** Impression 3D devra un cache à **4 fenêtres** si FACE_OLED4 est retenu (joint ~5 mm entre les demi-bouches), ou à 3 fenêtres si on reste à 3 dalles. Ne pas les relancer ici. Ne pas imprimer la bague ronde actuelle.
+
+10. **Nombre d’OLED.** Recouper le 4e module (photo, tiroir, ou l’ancien « 1 + paquet de 3 »). Sans le 4e, revenir à `FACE_KIND FACE_OLED3`. Vérifier les pastilles 0x78/0x7A au dos des quatre.
 
 ---
 
@@ -148,3 +164,19 @@ Le speakerphone et la webcam pèsent le plus. La tête réutilise une S3 déjà 
 ---
 
 *Rédigé pour Chef de cabinet / Impression 3D / Pascal. Aucun achat, aucune commande. Firmware compilé sur `bot/oled-triple-face`, non flashé, commit local seulement, non poussé.*
+
+
+## Mise à jour 25 nov. 2026
+- Webcam : Logitech Brio 101 remplacée par EMEET C960 1080P (B07M6Y7355), 28,48 $, **COMMANDÉE par Pascal le 25 nov. 2026**, arrivée prévue vendredi 27 nov. Elle sert aussi de micro (2 micros), avec un champ de 90°.
+- Servos nod/tilt : 2 SG90 de Pascal au lieu des 2 MG90S (la mallette passe à 2 trappes depuis le 25 nov. 2026 à 06h28 ; 5 SG90 en tout, 2 vont à la mallette, 2 au robot et 1 en rechange). Le paquet MG90S B0CP98TZJ2 (24,99 $) est retiré du panier ; on le rachète seulement si les SG90 tremblent ou s'usent. Le MG996R pour le pan reste à acheter.
+- Visserie : retirer LuKaiSen (24,19 $) et CANIPHA (10,49 $) du panier. Déjà commandés pour la mallette le 25 nov. 2026 : kit LuKaiSen 2404 pces M2–M5, environ 200 inserts M3 (100 avec le fer Preciva et 100 HANGLIFE M3×5×4) et 100 aimants TRYMAG. Ce stock est partagé avec Elon Man.
+- **COMMANDÉS par Pascal le 25 nov. 2026, arrivée vendredi 27 nov.** : tiges laiton MECCANIXITY 8 pces (10,79 $), roulements QWORK 20× 608ZZ (9,97 $), rotules uxcell 5 pces 2 mm/M2 (13,99 $), RGBZONE 4× MG996R (27,51 $). Il reste à acheter : alim. 5 V 4 A, condensateurs, filaments et éventuellement un haut-parleur USB.
+
+## Mise à jour 26 nov. 2026, ~6 h 10 (heure de Toronto, UTC-5)
+
+Question Pascal (via Chef, 6 h 00) : 4 OLED, 2 yeux + bouche double 256×64.
+
+- **Verdict :** oui, l’ESP32-S3 N16R8 peut piloter 4 dalles I2C, **sans multiplexeur et sans achat**, en mettant les deux demi-bouches sur I2C1 (0x3C + 0x3D), comme les yeux sur I2C0. Le SPI n’est pas une option (modules 4 broches I2C seulement). Un TCA9548A n’est utile que si un module n’a pas de pastille d’adresse.
+- **Écart de compte :** nos dossiers et la photo du 25 nov. disent **3** (paquet du 20 nov.). Pascal dit **4**. Ne pas assumer. FACE_OLED4 est le défaut du firmware ; `FACE_OLED3` reste compilable.
+- **Firmware :** `FACE_OLED4` dans `config.h` / `face.h` (toile 256×64 découpée en deux 128×64). Compilé `esp32:esp32:esp32s3:CDCOnBoot=cdc`, **PASS** (366 049 / 24 968). Non flashé, commit local seulement, non poussé.
+- **Achat :** aucun pour cette idée.

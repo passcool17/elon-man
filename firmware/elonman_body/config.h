@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.1-oled3"
+#define FW_VERSION "0.1.2-oled4"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -26,28 +26,36 @@
 #define TILT_MIN -20
 #define TILT_MAX  20
 
-// Face hardware. FACE_OLED3 = three 0.96in SSD1306 (2 eyes + mouth).
+// Face hardware.
+// FACE_OLED4 = four 0.96in SSD1306 (2 eyes + 2 mouth halves as 256x64).
+// FACE_OLED3 = three 0.96in SSD1306 (2 eyes + 1 mouth). Use this if a 4th
+//              module is not found. Pascal's count is still unconfirmed.
 // FACE_GC9A01 = original 1.28in round colour panel.
+#define FACE_OLED4  2
 #define FACE_OLED3  1
 #define FACE_GC9A01 0
 #ifndef FACE_KIND
-#define FACE_KIND FACE_OLED3
+#define FACE_KIND FACE_OLED4
 #endif
 
-// Three I2C OLEDs, no mux: I2C0 carries left 0x3C + right 0x3D
-// (move the 0x78/0x7A jumper on one module). I2C1 carries the mouth at 0x3C.
+// Two hardware I2C buses, no mux.
+// I2C0: left eye 0x3C + right eye 0x3D (move the 0x78/0x7A jumper on one module).
+// I2C1: mouth (OLED3: one module at 0x3C;
+//              OLED4: mouth-left 0x3C + mouth-right 0x3D, second jumper).
 // Pins avoid servos 4/5/6, former TFT 7-12 (left free for a later GC9A01),
 // USB 19/20, UART0 43/44, strapping 0/3/45/46, and octal PSRAM 35-37.
 #define OLED_I2C0_SDA 13
 #define OLED_I2C0_SCL 14
 #define OLED_I2C1_SDA 17
 #define OLED_I2C1_SCL 18
-#define OLED_I2C_HZ   400000UL   // try 1000000UL only on a short, well-pulled bus
-#define OLED_ADDR_EYE_L 0x3C
-#define OLED_ADDR_EYE_R 0x3D
-#define OLED_ADDR_MOUTH 0x3C
+#define OLED_I2C_HZ   400000UL   // try 800000UL or 1000000UL only on a short bus
+#define OLED_ADDR_EYE_L   0x3C
+#define OLED_ADDR_EYE_R   0x3D
+#define OLED_ADDR_MOUTH   0x3C   // FACE_OLED3, or mouth-left on FACE_OLED4
+#define OLED_ADDR_MOUTH_R 0x3D   // FACE_OLED4 mouth-right only
 #define OLED_W 128
 #define OLED_H 64
+#define OLED_MOUTH_W 256         // logical canvas for FACE_OLED4
 
 // GC9A01 240x240 round display on SPI (budget build, FACE_KIND == FACE_GC9A01).
 // For a board with a built-in screen, replace the display setup in face.h
