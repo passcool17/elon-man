@@ -89,14 +89,36 @@ static void drawOneEye(Adafruit_SSD1306 &d, int lookY, uint8_t lid) {
 #if FACE_KIND == FACE_OLED4
 // Split a 256x64 1-bit canvas into the two 128x64 mouth panels.
 // Adafruit_GFX and Adafruit_SSD1306 use the same packed row layout.
+// Copy 128x64 GFX packing (16 bytes/row, MSB = left). rot 0 = as-is, rot 2 = 180°.
+// FACE_OLED4 draws on an unrotated 256x64 canvas then blits, so rotation must
+// happen here (setRotation does not affect a raw getBuffer() copy). Each half
+// is rotated on its own so the seam stays in the middle.
+static void copy128x64(uint8_t *dst, const uint8_t *src, uint8_t rot) {
+  if (rot != 2) {
+    memcpy(dst, src, 1024);
+    return;
+  }
+  memset(dst, 0, 1024);
+  for (int y = 0; y < OLED_H; y++) {
+    for (int x = 0; x < OLED_W; x++) {
+      if (src[y * 16 + (x / 8)] & (uint8_t)(0x80 >> (x & 7))) {
+        int dx = (OLED_W - 1) - x;
+        int dy = (OLED_H - 1) - y;
+        dst[dy * 16 + (dx / 8)] |= (uint8_t)(0x80 >> (dx & 7));
+      }
+    }
+  }
+}
+
 static void blitMouthHalves() {
   const uint8_t *src = mouthCanvas.getBuffer();
-  uint8_t *left = mouthL.getBuffer();
-  uint8_t *right = mouthR.getBuffer();
+  uint8_t leftSrc[1024], rightSrc[1024];
   for (int y = 0; y < OLED_H; y++) {
-    memcpy(left + y * 16, src + y * 32, 16);
-    memcpy(right + y * 16, src + y * 32 + 16, 16);
+    memcpy(leftSrc + y * 16, src + y * 32, 16);
+    memcpy(rightSrc + y * 16, src + y * 32 + 16, 16);
   }
+  copy128x64(mouthL.getBuffer(), leftSrc, OLED_ROT_MOUTH_L);
+  copy128x64(mouthR.getBuffer(), rightSrc, OLED_ROT_MOUTH_R);
 }
 
 static void drawMouth() {
@@ -206,8 +228,8 @@ inline void faceBegin() {
     Serial.printf("oled begin eyeL=%d eyeR=%d mouthL=%d mouthR=%d (check 0x3C/0x3D jumpers)\n",
                   okL, okR, okMl, okMr);
   }
-  mouthL.setRotation(0);
-  mouthR.setRotation(0);
+  mouthL.setRotation(OLED_ROT_MOUTH_L);
+  mouthR.setRotation(OLED_ROT_MOUTH_R);
 #else
   bool okM = mouth.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR_MOUTH);
   gFaceOk = okL && okR && okM;
@@ -215,10 +237,10 @@ inline void faceBegin() {
     Serial.printf("oled begin L=%d R=%d M=%d (check 0x3C/0x3D jumper and wiring)\n",
                   okL, okR, okM);
   }
-  mouth.setRotation(0);
+  mouth.setRotation(OLED_ROT_MOUTH);
 #endif
-  eyeL.setRotation(0);
-  eyeR.setRotation(0);
+  eyeL.setRotation(OLED_ROT_EYE_L);
+  eyeR.setRotation(OLED_ROT_EYE_R);
   gMoodAt = millis();
   drawFace();
 }

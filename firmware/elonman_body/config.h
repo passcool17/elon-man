@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.3-oled3"
+#define FW_VERSION "0.1.4-oled3"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -56,6 +56,15 @@
 #define OLED_W 128
 #define OLED_H 64
 #define OLED_MOUTH_W 256         // logical canvas for FACE_OLED4
+
+// Adafruit setRotation: 0 = 0°, 2 = 180°. print-v2 (final): eyes pins up,
+// mouth pins down, all landscape. Confirm on a real module if a face looks
+// inverted. FACE_OLED4 mouth halves use the same mouth rotation (pins down).
+#define OLED_ROT_EYE_L   0
+#define OLED_ROT_EYE_R   0
+#define OLED_ROT_MOUTH   2
+#define OLED_ROT_MOUTH_L OLED_ROT_MOUTH
+#define OLED_ROT_MOUTH_R OLED_ROT_MOUTH
 
 // GC9A01 240x240 round display on SPI (budget build, FACE_KIND == FACE_GC9A01).
 // For a board with a built-in screen, replace the display setup in face.h

@@ -37,7 +37,7 @@
 ```
 
 Pins are set in [../firmware/elonman_body/config.h](../firmware/elonman_body/config.h). Change them there if your board is different.
-The default face is three monochrome OLEDs, not the GC9A01. Full address table, jumper and 3.3 V notes: [../hardware/FACE-OLED-cablage.md](../hardware/FACE-OLED-cablage.md). The GC9A01 pins (7–12) stay free.
+The default face is three monochrome OLEDs, not the GC9A01. Full address table, jumper, 3.3 V, print-v2 rotation (eyes 0, mouth 2), Kapton and mouth-connector notes: [../hardware/FACE-OLED-cablage.md](../hardware/FACE-OLED-cablage.md). The GC9A01 pins (7–12) stay free.
 
 ## Rules
 
