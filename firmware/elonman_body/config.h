@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.4-oled3"
+#define FW_VERSION "0.1.5-oled3"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -65,6 +65,38 @@
 #define OLED_ROT_MOUTH   2
 #define OLED_ROT_MOUTH_L OLED_ROT_MOUTH
 #define OLED_ROT_MOUTH_R OLED_ROT_MOUTH
+
+// print-v2 windows in panel pixels, FACE_OLED3 only.
+// Pitch: AA 21.74 x 10.86 mm / 128 x 64 ≈ 0.170 mm/px (21.74/128 and 10.86/64).
+// Eyes 18.5 x 7.8 mm, centred on AA: 108 x 46 px, origin (10, 9).
+// Mouth 17.2 x 4.4 mm, margins top 1.63 / bottom 4.83 mm: 100 x 26 px, origin (14, 10).
+// Mouth window centre is 1.60 mm toward the eyes from the AA centre, so after
+// setRotation(2) (Y down from the visual top) cy = 23, not 32.
+// Artwork stays ~2 px inside the window. OLED4 / GC9A01 ignore these.
+#define OLED_EYE_WIN_X   10
+#define OLED_EYE_WIN_Y    9
+#define OLED_EYE_WIN_W  108
+#define OLED_EYE_WIN_H   46
+#define OLED_EYE_WIN_CX  64
+#define OLED_EYE_WIN_CY  32
+#define OLED_EYE_INSET    2
+#define OLED_EYE_EW     104
+#define OLED_EYE_EH      42
+#define OLED_EYE_BLINK_H 12
+#define OLED_EYE_IRIS    12
+#define OLED_EYE_IRIS_LISTEN 15
+#define OLED_EYE_GLINT    3
+#define OLED_EYE_LOOK_THINK (-6)
+
+#define OLED_MOUTH_WIN_X  14
+#define OLED_MOUTH_WIN_Y  10
+#define OLED_MOUTH_WIN_W 100
+#define OLED_MOUTH_WIN_H  26
+#define OLED_MOUTH_WIN_CX 64
+#define OLED_MOUTH_WIN_CY 23
+#define OLED_MOUTH_INSET   2
+#define OLED_MOUTH_EW     96
+#define OLED_MOUTH_EH     22
 
 // GC9A01 240x240 round display on SPI (budget build, FACE_KIND == FACE_GC9A01).
 // For a board with a built-in screen, replace the display setup in face.h

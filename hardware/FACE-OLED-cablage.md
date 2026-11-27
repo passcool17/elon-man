@@ -33,6 +33,16 @@ Constantes dans `config.h` : `OLED_ROT_EYE_L`, `OLED_ROT_EYE_R`, `OLED_ROT_MOUTH
 
 On dessine ensuite comme si (0, 0) était en haut à gauche du visage vu de face : le pilote tourne le tampon. Les formes de la bouche et l’orientation des yeux restent droites. print-v2 demande encore de **confirmer sur un module réel** ; si un écran est à l’envers, changer seulement la constante correspondante, sans retoucher le dessin.
 
+## Fenêtres print-v2 (pixels, 27 nov 08:27)
+
+Le firmware remplit les fenêtres, avec une marge intérieure d’environ 2 px. Détail des boîtes par humeur : [`oled3-mood-boxes.md`](oled3-mood-boxes.md). Aperçu : [`preview-oled3-windows.png`](preview-oled3-windows.png).
+
+| Panneau | Fenêtre (x, y, w, h) | Dessin typique | Centre |
+|---|---|---|---|
+| Yeux (rot 0) | (10, 9, 108, 46) | ovale **104 × 42**, iris 12 (listen 15) | (64, 32) = centre AA |
+| Bouche (rot 2) | (14, 10, 100, 26) | largeur **96**, hauteur 8–22 selon l’humeur | (64, **23**) — décalé de 1,60 mm vers les yeux, pas le centre du panneau |
+
+
 ## Jeu 0,1 mm et Kapton
 
 Entre le **bord bas du PCB des yeux** et le **verre de la bouche**, le jeu nominal est de **0,1 mm** (enveloppes des composants du dos comprises). C’est serré. **Coller un ruban Kapton sur le bord bas de chaque PCB d’œil**, pour éviter un court-circuit. Ne pas épaissir plus que nécessaire.
