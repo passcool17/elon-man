@@ -1,6 +1,6 @@
 // Elon Man body firmware
 // Board: ESP32-S3 (Arduino core 3.x), "USB CDC On Boot: Enabled"
-// Libraries: ESP32Servo, ArduinoJson (7.x),
+// Libraries: ESP32Servo, ArduinoJson (7.x), LEDC (core 3.x, no extra lib),
 //   FACE_OLED3 / FACE_OLED4: Adafruit_SSD1306 + Adafruit_GFX + Adafruit BusIO
 //   FACE_GC9A01: GFX Library for Arduino (Arduino_GFX)
 //
@@ -16,6 +16,7 @@
 #include <ESP32Servo.h>
 #include "config.h"
 #include "face.h"
+#include "grille_led.h"
 
 // ---------- servos ----------
 Servo sPan, sLeft, sRight;
@@ -131,6 +132,7 @@ void setup() {
   writeServos();  // everything to center on boot
   faceBegin();
   faceSet("sleep");
+  grilleLedBegin();  // off until mood is "talk" (or I2S envelope later)
 }
 
 void loop() {
@@ -140,5 +142,6 @@ void loop() {
   stepAxis(aTilt);
   writeServos();
   faceTick();
+  grilleLedTick(faceMoodName());
   delay(10);
 }

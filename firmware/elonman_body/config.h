@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.5-oled3"
+#define FW_VERSION "0.1.6-grille-led"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -43,7 +43,7 @@
 // I2C1: mouth (OLED3: one module at 0x3C;
 //              OLED4: mouth-left 0x3C + mouth-right 0x3D, second jumper).
 // Pins avoid servos 4/5/6, former TFT 7-12 (left free for a later GC9A01),
-// USB 19/20, UART0 43/44, strapping 0/3/45/46, and octal PSRAM 35-37.
+// USB 19/20, UART0 43/44, strapping 0/3/45/46, and OPI flash/PSRAM 26-37 on N16R8.
 #define OLED_I2C0_SDA 13
 #define OLED_I2C0_SCL 14
 #define OLED_I2C1_SDA 17
@@ -107,3 +107,19 @@
 #define TFT_DC    9
 #define TFT_RST   8
 #define TFT_BL    7   // backlight, set to -1 if tied to 3.3V
+
+// Belly-grille RGB (2x 5 mm ELEGOO EL-KIT-032, wired in parallel per colour).
+// Same 3 PWM pins for both LEDs: they always show the same teal talk glow,
+// which leaves GPIOs 15/16/21 for a later MAX98357A I2S and GPIO 2 for LD2410C OUT.
+// Avoids strapping 0/3/45/46, USB 19/20, OPI flash/PSRAM 26-37, UART0 43/44,
+// servos 4/5/6, OLED I2C 13/14/17/18, reserved GC9A01 7-12, and onboard RGB 38/48.
+#define PIN_GRILLE_LED_R  41
+#define PIN_GRILLE_LED_G  42
+#define PIN_GRILLE_LED_B  47
+
+// 0 = common cathode (ELEGOO wiki lesson 2.2 for their ESP32 starter kits).
+// 1 = common anode (invert PWM). FLAG: Pascal must check the physical LEDs
+// with 3.3 V + a kit resistor before soldering — we could not inspect them.
+#ifndef LED_COMMON_ANODE
+#define LED_COMMON_ANODE  0
+#endif
