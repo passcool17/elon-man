@@ -146,10 +146,10 @@ Generate the secret once and keep it out of chat and logs: `umask 077; openssl r
 **3. Test without talking** (the daemon can stay running; this process only sends one POST):
 
 ```bash
-cd ~/elon-man/core && . .venv311/bin/activate && python -c "from elonman.daemon import Core; import elonman.plugins.webhook_bridge as w; c=Core(); w.start(c); print(w.send_job(c, 'Test du lien : dis bonjour à Pascal.'))"
+cd ~/elon-man/core && . .venv311/bin/activate && python -c "from elonman import config; from elonman.bus import Bus; import elonman.plugins.webhook_bridge as w; c=type('C',(),{})(); c.bus=Bus(config.EVENTS); c.state={}; w.start(c); print(w.send_job(c, 'Test du lien : dis bonjour à Pascal.'))"
 ```
 
-A successful POST prints an HTTP status (usually 200 or 202) and Elon Man should say a short acknowledgement such as "C'est parti, je demande à Grok Bot." The Bot then speaks the real answer with `elonman say`.
+Do not construct a `Core()` for this test: that would open the serial port already held by the daemon. A successful POST prints an HTTP status (usually 200 or 202). When a job is sent from a live conversation, Elon Man says a short acknowledgement such as "C'est parti, je demande à Grok Bot." The Bot then speaks the real answer with `elonman say`.
 
 ---
 
