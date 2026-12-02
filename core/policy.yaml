@@ -23,7 +23,7 @@ directions:
   up: [0, 20]
   down: [0, -15]
 
-moods: [sleep, idle, listen, think, talk, happy, alert]
+moods: [sleep, idle, listen, think, talk, happy, alert, error]
 
 # Verbs that always come back to the human. Enforced on the Grok Bot side by
 # approvals and the rules block (grok-bot/rules.txt). Listed here so the voice

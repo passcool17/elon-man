@@ -44,7 +44,7 @@ def run():
 
     @mcp.tool()
     def face(mood: str) -> str:
-        """Change the face: sleep, idle, listen, think, talk, happy or alert."""
+        """Change the face: sleep, idle, listen, think, talk, happy, alert or error."""
         return _do({"cmd": "face", "mood": mood})
 
     @mcp.tool()

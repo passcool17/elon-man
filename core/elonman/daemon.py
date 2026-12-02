@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import config
 from .bus import Bus, tail
+from .face_sync import FaceDirector
 from .hal import open_body
 from .policy import Policy, PolicyError
 from .speech import Speaker
@@ -26,13 +27,27 @@ class Core:
                       "started": datetime.now().isoformat(timespec="seconds")}
         self.plugins = {}
         self._body_lock = threading.Lock()
+        self.face_dir = FaceDirector(self)
 
     # ---- body ----
     def set_face(self, mood: str):
         self.policy.check_mood(mood)
+        shown, job = self.face_dir.resolve(mood)   # idle -> think while a job is out, error face
         with self._body_lock:
-            self.body.face(mood)
-        self.state["mood"] = mood
+            if job:
+                self.body.face(shown, job=True)
+            else:
+                self.body.face(shown)
+        self.state["mood"] = shown
+        self.state["face_job"] = job
+
+    def mouth_chunk(self, delay_ms, dt_ms, opens, spreads):
+        with self._body_lock:
+            self.body.mouth(delay_ms, dt_ms, opens, spreads)
+
+    def mouth_stop(self):
+        with self._body_lock:
+            self.body.mouth_stop()
 
     def look(self, pan: float, nod: float, tilt: float = 0.0, ms: int = 400):
         pan, nod, tilt = self.policy.clamp_look(pan, nod, tilt)
@@ -67,6 +82,7 @@ class Core:
 
         if cmd == "say":
             text = str(req.get("text", ""))[: self.policy.say_max]
+            self.face_dir.job_done()   # Grok Bot answered: the job is no longer pending
             self.speaker.say(text)
             return {"ok": True, "said": text}
 

@@ -35,8 +35,21 @@ class Body:
     def look(self, pan: float, nod: float, tilt: float = 0, ms: int = 400) -> dict:
         return self._send({"cmd": "look", "pan": round(pan, 1), "nod": round(nod, 1), "tilt": round(tilt, 1), "ms": int(ms)})
 
-    def face(self, mood: str) -> dict:
-        return self._send({"cmd": "face", "mood": mood})
+    def face(self, mood: str, job: bool = False) -> dict:
+        msg = {"cmd": "face", "mood": mood}
+        if job:
+            msg["job"] = 1
+        return self._send(msg)
+
+    def mouth(self, delay_ms: int, dt_ms: int, opens: list, spreads: list) -> None:
+        """One chunk of mouth envelope. The body does not answer (q=1), so nothing waits for it."""
+        msg = {"cmd": "mouth", "q": 1, "d": int(delay_ms), "dt": int(dt_ms), "o": list(opens), "w": list(spreads)}
+        with self._lock:
+            self.ser.write((json.dumps(msg, separators=(",", ":")) + "\n").encode())
+
+    def mouth_stop(self) -> None:
+        with self._lock:
+            self.ser.write(b'{"cmd":"mouth","q":1,"stop":1}\n')
 
 
 class FakeBody:
@@ -53,10 +66,17 @@ class FakeBody:
         print(f"[fake body] look pan={pan:.0f} nod={nod:.0f} tilt={tilt:.0f} over {ms} ms")
         return {"ok": True}
 
-    def face(self, mood):
+    def face(self, mood, job=False):
         self.state["mood"] = mood
-        print(f"[fake body] face {mood}")
+        self.state["job"] = bool(job)
+        print(f"[fake body] face {mood}{' (job)' if job else ''}")
         return {"ok": True}
+
+    def mouth(self, delay_ms, dt_ms, opens, spreads):
+        self.state["mouth_chunks"] = self.state.get("mouth_chunks", 0) + 1
+
+    def mouth_stop(self):
+        self.state["mouth_chunks"] = 0
 
 
 def open_body(port: str):

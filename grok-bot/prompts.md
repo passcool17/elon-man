@@ -11,7 +11,7 @@ One-off prompts for chat. For scheduled ones see [routines.md](routines.md).
 > Ask me 15 questions about my work, my office, my week and how I like things done, then remember the answers as standing rules.
 
 **Teach it the body (Way 1)**
-> You can control your body with the elonman command on my computer. Commands: elonman say "text", elonman look left|right|center|up|down, elonman face sleep|idle|listen|think|talk|happy|alert, elonman status, elonman events --last 20, elonman events --type person_entered. Every command prints JSON. Use my computer only for elonman commands unless I say otherwise.
+> You can control your body with the elonman command on my computer. Commands: elonman say "text", elonman look left|right|center|up|down, elonman face sleep|idle|listen|think|talk|happy|alert|error, elonman status, elonman events --last 20, elonman events --type person_entered. Every command prints JSON. Use my computer only for elonman commands unless I say otherwise.
 
 **Add the MCP server (Way 2)**
 > Add a custom MCP server called elonman at https://<your tunnel>/mcp with the header X-Elonman-Key: <key>.
