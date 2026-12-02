@@ -32,8 +32,8 @@ The LD2410C board is **16 x 22 mm** (HLK manual V1.00, drawing; the "7 x 35 mm" 
 | VCC | 5 V rail (same 5 V as the servos or the DevKit 5V pin) | HLK manual: 5 V, more than 200 mA supply (79 mA average) |
 | GND | GND (common with everything) | |
 | OUT | **GPIO 2** | **Already planned**: `docs/03-wiring.md` and `config.h` comment on `bot/oled-triple-face` (commit 31ba30f, "GPIO 2 for LD2410C OUT") |
-| TX (sensor) | **GPIO 1** (ESP32 RX) | **PROPOSAL, needs Pascal OK** |
-| RX (sensor) | **GPIO 40** (ESP32 TX) | **PROPOSAL, needs Pascal OK** |
+| TX (sensor) | **GPIO 1** (ESP32 RX) | Approved by Pascal 2026-12-01 |
+| RX (sensor) | **GPIO 40** (ESP32 TX) | Approved by Pascal 2026-12-01 |
 
 Why those two pins: the repo only reserved OUT (GPIO 2); `hardware/print-v3/README.md` says "the choice of GPIO is up to the firmware (not fixed)". The UART needs two more. GPIO 1 sits next to GPIO 2 on the DevKit header, so TX and OUT are neighbors. Neither pin is used or avoided by the existing map: servos 4/5/6, I2C 13/14/17/18, I2S (reserved) 15/16/21, grille LEDs 41/42/47, USB 19/20, UART0 43/44, strapping 0/3/45/46, PSRAM/flash 26-37. Pin 40 is also a JTAG pin by default but nothing here uses JTAG. Pins 7-12 (old TFT) were kept free for a later GC9A01.
 

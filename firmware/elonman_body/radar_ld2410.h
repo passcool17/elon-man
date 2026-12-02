@@ -9,7 +9,7 @@
 // Everything here can be overridden before this header is included
 // (config.h comes first in elonman_body.ino, or use -DRADAR_...=).
 //
-// Pins: RADAR_RX_PIN/RADAR_TX_PIN are a PROPOSAL, not yet confirmed by Pascal
+// Pins: RADAR_RX_PIN/RADAR_TX_PIN approved by Pascal 2026-12-01
 // (see docs/radar-ld2410c.md). RADAR_OUT_PIN 2 is the pin already reserved in
 // docs/03-wiring.md.
 #include <Arduino.h>
@@ -20,10 +20,10 @@
 #define RADAR_ENABLE 1
 #endif
 #ifndef RADAR_RX_PIN
-#define RADAR_RX_PIN 1        // ESP32 RX  <- LD2410C TX   (PROPOSAL)
+#define RADAR_RX_PIN 1        // ESP32 RX  <- LD2410C TX   (approved 2026-12-01)
 #endif
 #ifndef RADAR_TX_PIN
-#define RADAR_TX_PIN 40       // ESP32 TX  -> LD2410C RX   (PROPOSAL)
+#define RADAR_TX_PIN 40       // ESP32 TX  -> LD2410C RX   (approved 2026-12-01)
 #endif
 #ifndef RADAR_OUT_PIN
 #define RADAR_OUT_PIN 2       // LD2410C OUT, 3.3 V logic, high = presence. -1 = not wired
