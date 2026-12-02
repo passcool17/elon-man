@@ -58,6 +58,15 @@ def _say_fallback(name: str) -> str:
     return table[name]
 
 
+# Spoken as soon as a job POST succeeds. Empty JOB_ACK_TEXT turns the ack off
+# (the model's line is kept). The default is French; set the env to change it.
+_DEFAULT_JOB_ACK = "Je cherche, une petite minute."
+
+
+def _job_ack() -> str | None:
+    return config.get("JOB_ACK_TEXT", _DEFAULT_JOB_ACK) or None
+
+
 _history = deque(maxlen=10)
 _client = None
 
@@ -120,7 +129,7 @@ def dispatch_job(core, job: str) -> str | None:
     if hook:
         try:
             hook.send_job(core, job)
-            return _say_fallback("webhook_sent")
+            return _job_ack()
         except Exception as e:
             core.bus.emit("webhook_error", error=str(e)[:200])
             return _say_fallback("webhook_send_failed")

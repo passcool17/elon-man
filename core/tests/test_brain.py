@@ -69,12 +69,13 @@ class _Core:
 
 def test_dispatch_prefers_webhook_over_mail(monkeypatch):
     monkeypatch.setenv("REPLY_LANGUAGE", "fr")
+    monkeypatch.delenv("JOB_ACK_TEXT", raising=False)
     hook, mail = _Bridge("webhook"), _Bridge("mail")
     core = _Core({"webhook_bridge": hook, "mail_bridge": mail})
     say = brain.dispatch_job(core, "Calendrier demain")
     assert hook.sent == ["Calendrier demain"]
     assert mail.sent == []
-    assert say == "C'est parti, je demande à Grok Bot."
+    assert say == "Je cherche, une petite minute."
 
 
 def test_dispatch_uses_mail_when_webhook_absent(monkeypatch):
@@ -101,3 +102,30 @@ def test_dispatch_webhook_failure_french_fallback(monkeypatch):
     assert mail.sent == []
     assert say == "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du pont."
     assert core.bus.events[0][0] == "webhook_error"
+
+
+def test_dispatch_webhook_custom_ack(monkeypatch):
+    monkeypatch.setenv("JOB_ACK_TEXT", "Un instant, je cherche.")
+    hook = _Bridge("webhook")
+    core = _Core({"webhook_bridge": hook})
+    say = brain.dispatch_job(core, "Météo à Québec")
+    assert hook.sent == ["Météo à Québec"]
+    assert say == "Un instant, je cherche."
+
+
+def test_dispatch_webhook_empty_ack_keeps_model_line(monkeypatch):
+    monkeypatch.setenv("JOB_ACK_TEXT", "  ")
+    hook = _Bridge("webhook")
+    core = _Core({"webhook_bridge": hook})
+    say = brain.dispatch_job(core, "Météo à Québec")
+    assert hook.sent == ["Météo à Québec"]
+    assert say is None
+
+
+def test_dispatch_webhook_failure_ignores_ack(monkeypatch):
+    monkeypatch.setenv("REPLY_LANGUAGE", "fr")
+    monkeypatch.setenv("JOB_ACK_TEXT", "Un instant, je cherche.")
+    hook = _Bridge("webhook", fail=True)
+    core = _Core({"webhook_bridge": hook})
+    say = brain.dispatch_job(core, "Météo à Québec")
+    assert say == "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du pont."

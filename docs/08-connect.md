@@ -149,7 +149,7 @@ Generate the secret once and keep it out of chat and logs: `umask 077; openssl r
 cd ~/elon-man/core && . .venv311/bin/activate && python -c "from elonman import config; from elonman.bus import Bus; import elonman.plugins.webhook_bridge as w; c=type('C',(),{})(); c.bus=Bus(config.EVENTS); c.state={}; w.start(c); print(w.send_job(c, 'Test du lien : dis bonjour à Pascal.'))"
 ```
 
-Do not construct a `Core()` for this test: that would open the serial port already held by the daemon. A successful POST prints an HTTP status (usually 200 or 202). When a job is sent from a live conversation, Elon Man says a short acknowledgement such as "C'est parti, je demande à Grok Bot." The Bot then speaks the real answer with `elonman say`.
+Do not construct a `Core()` for this test: that would open the serial port already held by the daemon. A successful POST prints an HTTP status (usually 200 or 202). When a job is sent from a live conversation, Elon Man immediately says a short acknowledgement (default: "Je cherche, une petite minute."). Set `JOB_ACK_TEXT` in `core/.env` to change the line, or leave it empty to keep the model's line instead. The Bot then speaks the real answer with `elonman say`.
 
 ---
 
