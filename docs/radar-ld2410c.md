@@ -90,7 +90,7 @@ Do nothing irreversible. Flashing is Pascal's call; this branch is only compiled
    `{"evt":"radar","ok":1,...}` then `{"evt":"presence","present":0,"why":"sync",...}`.
    Wave a hand 1 m away: about 1.5 s later `{"evt":"presence","present":1,"why":"arrive","target":"moving","dist":...}`. Stand still: `target` becomes `static`. Step out of view: `present":0,"why":"leave"` about 5 s later.
 5. Send `{"cmd":"radar"}`: you get `frames` rising, `bad_frames` near 0, `out` equal to `present` (cross-checks the OUT wire). If `frames` stays 0: swap TX/RX wires first, then check GND and 5 V.
-6. `{"cmd":"radar","eng":1}` turns on engineering mode: the reply then has `gate_mov` and `gate_sta` (9 gates, 0.75 m each). Use it to see what the sensor sees; `{"cmd":"radar","eng":0}` turns it off. The setting is not saved in the sensor beyond its own reset behavior.
+6. `{"cmd":"radar","eng":1}` turns on engineering mode: the reply then has `gate_mov` and `gate_sta` (9 gates, 0.75 m each). Use it to see what the sensor sees; `{"cmd":"radar","eng":0}` turns it off.
 7. **No sensor test:** unplug the sensor wires. After about 3 s expect `{"evt":"radar","ok":0}` every 10 s, and no greeting or sleep from the core.
 8. **Core**: in `core/.env` set `ELONMAN_PLUGINS=...,presence` and for a quick test `PRESENCE_SLEEP_AFTER_S=30`, `PRESENCE_GREET_COOLDOWN_MIN=0`, `PRESENCE_MIN_ABSENT_S=10`. Leave for 40 s, check the face went to `sleep` (`elonman status` shows `presence` and `asleep`); come back, he should wake and greet once. Then put the real values back.
 9. **Through the PLA window**, in P01: compare `dist` and energies with the sensor bare and in the shell. Check the false detections from the back lobe with the head moving and with the speaker playing.
