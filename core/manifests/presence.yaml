@@ -1,0 +1,7 @@
+name: presence
+does: reads the LD2410C radar presence events from the body; wakes the face and says one short French greeting when someone sits down, and puts the face to sleep after nobody is there for a few minutes
+reads: [body.radar_events]
+writes: [events, body.face, speaker]
+effects: none
+leaves_this_mac: nothing
+risk: low
