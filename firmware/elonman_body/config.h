@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.6-grille-led"
+#define FW_VERSION "0.2.0-face-expr"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -86,7 +86,11 @@
 #define OLED_EYE_IRIS    12
 #define OLED_EYE_IRIS_LISTEN 15
 #define OLED_EYE_GLINT    3
-#define OLED_EYE_LOOK_THINK (-6)
+#define OLED_EYE_LOOK_THINK (-6)   // legacy, unused by face_anim.h
+
+// FACE_OLED3 animation: minimum gap between frames. Flushes only happen when
+// a panel's picture changed, so this is a ceiling, not a constant bus load.
+#define FACE_FRAME_MS 25
 
 #define OLED_MOUTH_WIN_X  14
 #define OLED_MOUTH_WIN_Y  10
