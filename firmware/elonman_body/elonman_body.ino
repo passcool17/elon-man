@@ -15,8 +15,8 @@
 #include <ArduinoJson.h>
 #include <ESP32Servo.h>
 #include "config.h"
-#include "face.h"
 #include "radar_ld2410.h"
+#include "face.h"
 
 // ---------- servos ----------
 Servo sPan, sLeft, sRight;
@@ -133,18 +133,18 @@ void setup() {
   sLeft.attach(PIN_LEFT, 500, 2400);
   sRight.attach(PIN_RIGHT, 500, 2400);
   writeServos();  // everything to center on boot
-  radarBegin();  // no-op when RADAR_ENABLE is 0; silent if no sensor is wired
   faceBegin();
+  radarBegin();  // no-op when RADAR_ENABLE is 0; silent if no sensor is wired
   faceSet("sleep");
 }
 
 void loop() {
   readSerial();
+  radarTick();
   stepAxis(aPan);
   stepAxis(aNod);
   stepAxis(aTilt);
   writeServos();
-  radarTick();
   faceTick();
   delay(10);
 }
