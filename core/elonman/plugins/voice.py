@@ -87,7 +87,8 @@ def _run(core):
                 core.set_face("idle")
                 continue
             core.set_face("think")
-            segments, _ = stt.transcribe(audio.astype(np.float32) / 32768.0, language="en", vad_filter=True)
+            language = config.get("WHISPER_LANGUAGE", "en") or "en"
+            segments, _ = stt.transcribe(audio.astype(np.float32) / 32768.0, language=language, vad_filter=True)
             text = " ".join(s.text.strip() for s in segments).strip()
             if not text:
                 core.set_face("idle")

@@ -19,6 +19,54 @@ Rules:
 - Small talk, jokes and questions you can answer from general knowledge: answer in "say", job = null.
 """
 
+
+def _reply_language() -> str:
+    return (config.get("REPLY_LANGUAGE", "en") or "en").strip().lower()
+
+
+def _system_prompt() -> str:
+    if _reply_language() == "fr":
+        return SYSTEM + (
+            '- "say" must always be natural Québec French (no anglicisms, short). '
+            "JSON keys unchanged.\n"
+        )
+    return SYSTEM
+
+
+_FALLBACKS = {
+    "en": {
+        "brain_down": "My brain link is down. Check the API key.",
+        "on_it": "On it.",
+        "mail_send_failed": "I couldn't send that to Grok Bot. Check the mail settings.",
+        "mail_bridge_off": "I can't reach Grok Bot. The mail bridge is off.",
+        "webhook_sent": "On it, I'll ask Grok Bot.",
+        "webhook_send_failed": "I couldn't send that to Grok Bot. Check the webhook settings.",
+    },
+    "fr": {
+        "brain_down": "Je n'arrive pas à joindre mon cerveau. Vérifie la clé de l'API.",
+        "on_it": "Je m'en occupe.",
+        "mail_send_failed": "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du courriel.",
+        "mail_bridge_off": "Je n'arrive pas à joindre Grok Bot. Le pont courriel est éteint.",
+        "webhook_sent": "C'est parti, je demande à Grok Bot.",
+        "webhook_send_failed": "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du pont.",
+    },
+}
+
+
+def _say_fallback(name: str) -> str:
+    table = _FALLBACKS.get(_reply_language(), _FALLBACKS["en"])
+    return table[name]
+
+
+# Spoken as soon as a job POST succeeds. Empty JOB_ACK_TEXT turns the ack off
+# (the model's line is kept). The default is French; set the env to change it.
+_DEFAULT_JOB_ACK = "Je cherche, une petite minute."
+
+
+def _job_ack() -> str | None:
+    return config.get("JOB_ACK_TEXT", _DEFAULT_JOB_ACK) or None
+
+
 _history = deque(maxlen=10)
 _client = None
 
@@ -42,11 +90,13 @@ def _parse(raw: str) -> dict:
 
 
 def handle(core, text: str):
+    if getattr(core, "state", None) is not None:
+        core.state["last_heard"] = text
     try:
         model = config.get("XAI_MODEL")
         if not model:
             raise RuntimeError("XAI_MODEL is empty in core/.env")
-        msgs = [{"role": "system", "content": SYSTEM}, *_history, {"role": "user", "content": text}]
+        msgs = [{"role": "system", "content": _system_prompt()}, *_history, {"role": "user", "content": text}]
         resp = _get_client().chat.completions.create(model=model, messages=msgs, temperature=0.4)
         raw = resp.choices[0].message.content or ""
         _history.extend([{"role": "user", "content": text}, {"role": "assistant", "content": raw}])
@@ -54,7 +104,7 @@ def handle(core, text: str):
     except Exception as e:
         core.bus.emit("brain_error", error=str(e))
         core.set_face("alert")
-        core.speaker.say("My brain link is down. Check the API key.")
+        core.speaker.say(_say_fallback("brain_down"))
         return
 
     if out.get("look"):
@@ -66,13 +116,28 @@ def handle(core, text: str):
 
     job = out.get("job")
     if job:
-        bridge = core.plugins.get("mail_bridge")
-        if bridge:
-            try:
-                bridge.send_job(core, job)
-            except Exception as e:
-                core.bus.emit("mail_error", error=str(e)[:200])
-                out["say"] = "I couldn't send that to Grok Bot. Check the mail settings."
-        else:
-            out["say"] = "I can't reach Grok Bot. The mail bridge is off."
-    core.speaker.say(out.get("say") or "On it.")
+        override = dispatch_job(core, job)
+        if override:
+            out["say"] = override
+    core.speaker.say(out.get("say") or _say_fallback("on_it"))
+
+
+def dispatch_job(core, job: str) -> str | None:
+    """Hand a job to the preferred bridge. Returns a spoken override, or None to keep the model's line."""
+    hook = core.plugins.get("webhook_bridge")
+    mail = core.plugins.get("mail_bridge")
+    if hook:
+        try:
+            hook.send_job(core, job)
+            return _job_ack()
+        except Exception as e:
+            core.bus.emit("webhook_error", error=str(e)[:200])
+            return _say_fallback("webhook_send_failed")
+    if mail:
+        try:
+            mail.send_job(core, job)
+            return None
+        except Exception as e:
+            core.bus.emit("mail_error", error=str(e)[:200])
+            return _say_fallback("mail_send_failed")
+    return _say_fallback("mail_bridge_off")
