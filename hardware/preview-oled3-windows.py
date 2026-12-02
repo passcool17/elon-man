@@ -6,6 +6,9 @@ Writes:
   hardware/oled3-mood-boxes.md
 
 Keep sizes in sync with firmware/elonman_body/config.h and face.h.
+
+NOTE: this is a port of the FW 0.1.5 static faces. The animated faces (FW 0.2.0, face_anim.h)
+are previewed by tools/face_sim/ from the firmware source itself; the window sizes are unchanged.
 """
 from __future__ import annotations
 
