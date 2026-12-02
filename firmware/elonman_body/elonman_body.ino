@@ -7,6 +7,8 @@
 //   {"cmd":"look","pan":30,"nod":-5,"tilt":0,"ms":400}
 //   {"cmd":"face","mood":"happy"}          moods: sleep idle listen think talk happy alert
 //   {"cmd":"trim","pan":2,"left":-3,"right":0}   center offsets in degrees, kept until reboot
+//   {"cmd":"radar"}  LD2410C status; {"cmd":"radar","eng":1} engineering mode (gate energies)
+// Unsolicited lines from the radar: {"evt":"presence",...} and {"evt":"radar",...}.
 // Reply: {"ok":true,...} or {"ok":false,"err":"..."}
 
 #include <Arduino.h>
@@ -14,6 +16,7 @@
 #include <ESP32Servo.h>
 #include "config.h"
 #include "face.h"
+#include "radar_ld2410.h"
 
 // ---------- servos ----------
 Servo sPan, sLeft, sRight;
@@ -92,6 +95,9 @@ static void handle(const String &s) {
     const char *mood = doc["mood"] | "";
     if (!faceSet(mood)) { replyErr("unknown_mood"); return; }
     out["mood"] = mood;
+  } else if (!strcmp(cmd, "radar")) {
+    if (doc["eng"].is<int>()) radarSetEngineering(doc["eng"].as<int>() != 0);
+    radarFill(out["radar"].to<JsonObject>());
   } else if (!strcmp(cmd, "trim")) {
     trimPan = doc["pan"] | trimPan;
     trimLeft = doc["left"] | trimLeft;
@@ -127,6 +133,7 @@ void setup() {
   sLeft.attach(PIN_LEFT, 500, 2400);
   sRight.attach(PIN_RIGHT, 500, 2400);
   writeServos();  // everything to center on boot
+  radarBegin();  // no-op when RADAR_ENABLE is 0; silent if no sensor is wired
   faceBegin();
   faceSet("sleep");
 }
@@ -137,6 +144,7 @@ void loop() {
   stepAxis(aNod);
   stepAxis(aTilt);
   writeServos();
+  radarTick();
   faceTick();
   delay(10);
 }
