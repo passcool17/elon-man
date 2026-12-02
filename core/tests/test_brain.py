@@ -129,3 +129,60 @@ def test_dispatch_webhook_failure_ignores_ack(monkeypatch):
     core = _Core({"webhook_bridge": hook})
     say = brain.dispatch_job(core, "Météo à Québec")
     assert say == "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du pont."
+
+
+class _Resp:
+    class _C:
+        class _M:
+            content = '{"say": "ok", "job": null}'
+        message = _M()
+    choices = [_C()]
+
+
+class _Completions:
+    def __init__(self, reject_reasoning=False):
+        self.calls = []
+        self.reject = reject_reasoning
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        if self.reject and "extra_body" in kw:
+            raise RuntimeError("Unknown field: reasoning_effort (reasoning not supported)")
+        return _Resp()
+
+
+class _Client:
+    def __init__(self, reject_reasoning=False):
+        self.chat = type("Chat", (), {})()
+        self.chat.completions = _Completions(reject_reasoning)
+
+
+def test_reasoning_effort_default_is_none(monkeypatch):
+    monkeypatch.delenv("XAI_REASONING_EFFORT", raising=False)
+    monkeypatch.setattr(brain, "_reasoning_rejected", False)
+    client = _Client()
+    monkeypatch.setattr(brain, "_get_client", lambda: client)
+    assert brain._complete("grok-x", [{"role": "user", "content": "hi"}]) == '{"say": "ok", "job": null}'
+    assert client.chat.completions.calls[0]["extra_body"] == {"reasoning_effort": "none"}
+
+
+def test_reasoning_effort_empty_sends_nothing(monkeypatch):
+    monkeypatch.setenv("XAI_REASONING_EFFORT", "")
+    monkeypatch.setattr(brain, "_reasoning_rejected", False)
+    client = _Client()
+    monkeypatch.setattr(brain, "_get_client", lambda: client)
+    brain._complete("grok-x", [])
+    assert "extra_body" not in client.chat.completions.calls[0]
+
+
+def test_reasoning_rejected_retries_once_without(monkeypatch):
+    monkeypatch.delenv("XAI_REASONING_EFFORT", raising=False)
+    monkeypatch.setattr(brain, "_reasoning_rejected", False)
+    client = _Client(reject_reasoning=True)
+    monkeypatch.setattr(brain, "_get_client", lambda: client)
+    assert brain._complete("grok-x", []) == '{"say": "ok", "job": null}'
+    assert len(client.chat.completions.calls) == 2
+    assert brain._reasoning_rejected is True
+    brain._complete("grok-x", [])
+    assert "extra_body" not in client.chat.completions.calls[-1]
+    monkeypatch.setattr(brain, "_reasoning_rejected", False)

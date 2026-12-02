@@ -4,6 +4,7 @@ right away; anything that is real work becomes a job for Grok Bot.
 Not a plugin on its own: voice.py calls handle(). No manifest needed.
 """
 import json
+import time
 from collections import deque
 
 from .. import config
@@ -67,6 +68,37 @@ def _job_ack() -> str | None:
     return config.get("JOB_ACK_TEXT", _DEFAULT_JOB_ACK) or None
 
 
+# grok-4.3 thinks before it answers by default: measured 2.5-14 s per reply on
+# the mini PC, 0.7-1.5 s with reasoning off. XAI_REASONING_EFFORT = none|low|
+# medium|high sets it; empty sends nothing (the model's own default).
+_DEFAULT_REASONING = "none"
+_reasoning_rejected = False
+
+
+def _reasoning_effort() -> str | None:
+    if _reasoning_rejected:
+        return None
+    return config.get("XAI_REASONING_EFFORT", _DEFAULT_REASONING) or None
+
+
+def _complete(model: str, msgs: list) -> str:
+    """One chat completion. If the API refuses reasoning_effort, retry once without it."""
+    global _reasoning_rejected
+    kwargs = {"model": model, "messages": msgs, "temperature": 0.4}
+    effort = _reasoning_effort()
+    if effort:
+        kwargs["extra_body"] = {"reasoning_effort": effort}
+    try:
+        resp = _get_client().chat.completions.create(**kwargs)
+    except Exception as e:
+        if not effort or "reasoning" not in str(e).lower():
+            raise
+        _reasoning_rejected = True
+        kwargs.pop("extra_body")
+        resp = _get_client().chat.completions.create(**kwargs)
+    return resp.choices[0].message.content or ""
+
+
 _history = deque(maxlen=10)
 _client = None
 
@@ -89,7 +121,9 @@ def _parse(raw: str) -> dict:
         return {"say": raw.strip()[:300], "job": None}
 
 
-def handle(core, text: str):
+def handle(core, text: str, marks: dict | None = None):
+    """marks: timing marks from voice.py (speech_end, stt_ms); handed on to the speaker."""
+    marks = dict(marks or {})
     if getattr(core, "state", None) is not None:
         core.state["last_heard"] = text
     try:
@@ -97,8 +131,9 @@ def handle(core, text: str):
         if not model:
             raise RuntimeError("XAI_MODEL is empty in core/.env")
         msgs = [{"role": "system", "content": _system_prompt()}, *_history, {"role": "user", "content": text}]
-        resp = _get_client().chat.completions.create(model=model, messages=msgs, temperature=0.4)
-        raw = resp.choices[0].message.content or ""
+        t_llm = time.monotonic()
+        raw = _complete(model, msgs)
+        marks["llm_ms"] = round((time.monotonic() - t_llm) * 1000)
         _history.extend([{"role": "user", "content": text}, {"role": "assistant", "content": raw}])
         out = _parse(raw)
     except Exception as e:
@@ -116,10 +151,12 @@ def handle(core, text: str):
 
     job = out.get("job")
     if job:
+        t_job = time.monotonic()
         override = dispatch_job(core, job)
+        marks["job_post_ms"] = round((time.monotonic() - t_job) * 1000)
         if override:
             out["say"] = override
-    core.speaker.say(out.get("say") or _say_fallback("on_it"))
+    core.speaker.say(out.get("say") or _say_fallback("on_it"), marks=marks)
 
 
 def dispatch_job(core, job: str) -> str | None:
