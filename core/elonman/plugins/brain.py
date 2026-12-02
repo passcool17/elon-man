@@ -39,12 +39,16 @@ _FALLBACKS = {
         "on_it": "On it.",
         "mail_send_failed": "I couldn't send that to Grok Bot. Check the mail settings.",
         "mail_bridge_off": "I can't reach Grok Bot. The mail bridge is off.",
+        "webhook_sent": "On it, I'll ask Grok Bot.",
+        "webhook_send_failed": "I couldn't send that to Grok Bot. Check the webhook settings.",
     },
     "fr": {
         "brain_down": "Je n'arrive pas à joindre mon cerveau. Vérifie la clé de l'API.",
         "on_it": "Je m'en occupe.",
         "mail_send_failed": "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du courriel.",
         "mail_bridge_off": "Je n'arrive pas à joindre Grok Bot. Le pont courriel est éteint.",
+        "webhook_sent": "C'est parti, je demande à Grok Bot.",
+        "webhook_send_failed": "Je n'ai pas pu envoyer ça à Grok Bot. Vérifie les réglages du pont.",
     },
 }
 
@@ -77,6 +81,8 @@ def _parse(raw: str) -> dict:
 
 
 def handle(core, text: str):
+    if getattr(core, "state", None) is not None:
+        core.state["last_heard"] = text
     try:
         model = config.get("XAI_MODEL")
         if not model:
@@ -101,13 +107,28 @@ def handle(core, text: str):
 
     job = out.get("job")
     if job:
-        bridge = core.plugins.get("mail_bridge")
-        if bridge:
-            try:
-                bridge.send_job(core, job)
-            except Exception as e:
-                core.bus.emit("mail_error", error=str(e)[:200])
-                out["say"] = _say_fallback("mail_send_failed")
-        else:
-            out["say"] = _say_fallback("mail_bridge_off")
+        override = dispatch_job(core, job)
+        if override:
+            out["say"] = override
     core.speaker.say(out.get("say") or _say_fallback("on_it"))
+
+
+def dispatch_job(core, job: str) -> str | None:
+    """Hand a job to the preferred bridge. Returns a spoken override, or None to keep the model's line."""
+    hook = core.plugins.get("webhook_bridge")
+    mail = core.plugins.get("mail_bridge")
+    if hook:
+        try:
+            hook.send_job(core, job)
+            return _say_fallback("webhook_sent")
+        except Exception as e:
+            core.bus.emit("webhook_error", error=str(e)[:200])
+            return _say_fallback("webhook_send_failed")
+    if mail:
+        try:
+            mail.send_job(core, job)
+            return None
+        except Exception as e:
+            core.bus.emit("mail_error", error=str(e)[:200])
+            return _say_fallback("mail_send_failed")
+    return _say_fallback("mail_bridge_off")

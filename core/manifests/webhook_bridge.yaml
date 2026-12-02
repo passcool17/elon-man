@@ -1,0 +1,7 @@
+name: webhook_bridge
+does: sends spoken jobs to the Grok Bot webhook so the Bot can do the work and speak the reply
+reads: [last_heard]
+writes: [events, https_to_bot_webhook]
+effects: POSTs job text to one fixed URL (BOT_WEBHOOK_URL) and nowhere else
+leaves_this_mac: text_only
+risk: medium
