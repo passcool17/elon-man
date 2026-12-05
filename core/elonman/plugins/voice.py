@@ -7,6 +7,8 @@ Tuning (all in .env, all optional):
   WAKE_THRESHOLD   score to wake (default 0.5; 0.25 suits a French accent, see docs/voice-tuning.md)
   WAKE_VAD         openWakeWord Silero VAD gate, 0 = off (default 0.5): fewer false wakes
   WAKE_SPEEX       1 = Speex noise suppression (needs speexdsp-ns)
+  WAKE_VERIFIER    path to a personal verifier (tools/wake-pascal); then WAKE_THRESHOLD applies to ITS score
+  WAKE_VERIFIER_GATE  base score above which the verifier is asked (default 0.05)
   WAKE_BEEP        1 = short soft beep as soon as he wakes (default 1), 0 = off
   WAKE_NEAR        log "wake_near" events for scores between this and the threshold (default 0.12)
   VOICE_SILENCE_S  quiet needed after speech to stop recording (default 0.6)
@@ -169,6 +171,12 @@ def _run(core):
         kw["vad_threshold"] = vad
     if config.get_int("WAKE_SPEEX", 0) == 1:
         kw["enable_speex_noise_suppression"] = True
+    verifier = os.path.expanduser(config.get("WAKE_VERIFIER"))
+    if verifier and os.path.exists(verifier):
+        kw["custom_verifier_models"] = {wake: verifier}
+        kw["custom_verifier_threshold"] = config.get_float("WAKE_VERIFIER_GATE", 0.05)
+    else:
+        verifier = ""
     ww = Model(wakeword_models=[wake], inference_framework="onnx", **kw)
     threshold = config.get_float("WAKE_THRESHOLD", 0.5)
     near_floor = config.get_float("WAKE_NEAR", 0.12)
@@ -182,7 +190,7 @@ def _run(core):
         stt.transcribe((np.random.default_rng(0).standard_normal(SR) * 330).astype(np.int16))
     except Exception:
         pass
-    core.bus.emit("voice_ready", wake=wake, threshold=threshold, vad=vad, beep=bool(beep))
+    core.bus.emit("voice_ready", wake=wake, threshold=threshold, vad=vad, beep=bool(beep), verifier=bool(verifier))
 
     q = queue.Queue()
 
@@ -220,7 +228,7 @@ def _run(core):
             if beep and not from_barge_in:
                 subprocess.Popen(["aplay", "-q", beep], stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            core.bus.emit("wake_word", **({} if from_barge_in else {"score": round(score, 2)}))
+            core.bus.emit("wake_word", **({} if from_barge_in else {"score": round(float(score), 2)}))
             core.set_face("listen")
             audio, speech_end, spec = _record(q, stt, deaf_s=0.2 if beep and not from_barge_in else 0.0)
             if audio is None:
