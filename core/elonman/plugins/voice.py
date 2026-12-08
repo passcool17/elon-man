@@ -29,7 +29,7 @@ import time
 import wave
 
 from .. import config
-from . import brain
+from . import brain, stt_corrections
 
 SR = 16000
 CHUNK = 1280          # 80 ms, what openWakeWord expects
@@ -244,6 +244,7 @@ def _run(core):
                 t_start = time.monotonic()
                 text = stt.transcribe(audio)
             t_ready = time.monotonic()
+            text = stt_corrections.correct(text)   # name fixes (Helen/Ellen -> Elon, Jovis -> Jarvis); never raises
             marks = {"speech_end": speech_end,
                      "silence_wait_ms": round((t_commit - speech_end) * 1000),
                      "stt_ms": round(max(0.0, t_ready - t_commit) * 1000),

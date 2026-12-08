@@ -26,3 +26,6 @@ elonman = "elonman.cli:main"
 
 [tool.setuptools]
 packages = ["elonman", "elonman.plugins"]
+
+[tool.setuptools.package-data]
+"elonman.plugins" = ["*.txt"]
