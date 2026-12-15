@@ -1,7 +1,7 @@
 """Mood broadcast: tells the mini TV on the LAN what Elon Man is doing. One way only.
 
 UDP broadcast to 255.255.255.255:ELONMAN_MOOD_PORT (default 47017), one JSON line per packet:
-  {"v":1,"src":"elonman","state":"idle|listening|thinking|speaking|happy|error","seq":n,"ts":unix}
+  {"v":1,"src":"elonman","state":"idle|listening|thinking|speaking|happy|sleep|error","seq":n,"ts":unix}
 Sent on every state change and every 2 s as a heartbeat. The TV shows offline after 6 s without a packet.
 No socket is bound, nothing is received, no command is accepted. Network errors never reach the daemon.
 
@@ -91,8 +91,8 @@ class Broadcaster:
             if (self.phase == "listening" and age > STUCK_LISTEN_S) or \
                     (self.phase == "thinking" and age > STUCK_THINK_S):
                 self.phase = "idle"
-            if mood == "happy" and self.phase == "idle":
-                return "happy"
+            if mood in ("happy", "sleep") and self.phase == "idle":
+                return mood                  # robot face happy / asleep
             return self.phase
 
     # ---- sending ----
