@@ -17,6 +17,10 @@ Tuning (all in .env, all optional):
                    on this mini PC for a small loss in accuracy; 0/30 = off
   WHISPER_PROMPT   optional text that primes Whisper's vocabulary/accent (default none)
   WHISPER_*        model, language, threads, beam
+  VOICE_BARGE_IN   1 = loud speech while he talks cuts him off (old behaviour, default 0: on a mini PC without
+                   echo cancelling the mic hears his own speaker and he interrupted himself)
+  VOICE_TTS_TAIL_S audio ignored after he stops talking, so the end of his own voice / room echo is not
+                   taken for a wake word or a question (default 0.4)
 """
 import os
 import queue
@@ -197,6 +201,12 @@ def _run(core):
     def on_audio(indata, frames, t, status):
         q.put(indata[:, 0].copy())
 
+    barge_in = config.get_int("VOICE_BARGE_IN", 0) == 1
+    tail_s = config.get_float("VOICE_TTS_TAIL_S", 0.4)
+    was_speaking, guard_until = False, 0.0
+    core.bus.emit("voice_tuning", barge_in=barge_in, tts_tail_s=tail_s,
+                  silence_s=config.get_float("VOICE_SILENCE_S", 0.6), stt_language=stt.language,
+                  stt_prompt=bool(stt.prompt), whisper=config.get("WHISPER_MODEL", "small.en"))
     loud, listen_now = 0, False
     near_peak, near_t = 0.0, 0.0
     with sd.InputStream(samplerate=SR, channels=1, dtype="int16", blocksize=CHUNK, callback=on_audio):
@@ -204,19 +214,37 @@ def _run(core):
             chunk = q.get()
 
             if core.speaker.speaking():
-                loud = loud + 1 if _rms(chunk) > 0.04 else 0
-                if loud >= 4:
-                    core.speaker.stop()
-                    core.bus.emit("barge_in")
-                    loud, listen_now = 0, True
+                was_speaking = True
+                if barge_in:
+                    loud = loud + 1 if _rms(chunk) > 0.04 else 0
+                    if loud >= 4:
+                        core.speaker.stop()
+                        core.bus.emit("barge_in")
+                        loud, listen_now = 0, True
                 continue
 
-            score = max(ww.predict(chunk).values())
+            if listen_now:
+                was_speaking = False          # barge-in: keep listening, no tail guard
+            if was_speaking and not listen_now:   # he just finished talking: drop what the mic queued meanwhile
+                was_speaking = False
+                while True:
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        break
+                guard_until = time.monotonic() + tail_s
+                ww.reset()
+                loud = 0
+                continue
+            if time.monotonic() < guard_until:
+                continue
+
+            score = float(max(ww.predict(chunk).values()))
             now = time.monotonic()
             if near_floor <= score < threshold:
                 near_peak, near_t = max(near_peak, score), now
             elif near_peak and now - near_t > 1.0:
-                core.bus.emit("wake_near", score=round(near_peak, 2))   # a miss we can tune from
+                core.bus.emit("wake_near", score=round(float(near_peak), 2))   # a miss we can tune from
                 near_peak = 0.0
             if not listen_now and score < threshold:
                 continue
