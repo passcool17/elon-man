@@ -15,6 +15,7 @@
 //        o = openness 0..99, w = spread 0..99 (0 round "oo", 99 wide "ee").
 //        q=1: no reply (streaming, ~3 lines/s). {"cmd":"mouth","stop":1} clears it.
 //   {"cmd":"trim","pan":2,"left":-3,"right":0}   center offsets in degrees, kept until reboot
+//   {"cmd":"bl","inv":1}                   flip the mouth backlight polarity (RAM only); {"cmd":"bl"} reads it
 // Reply: {"ok":true,...} or {"ok":false,"err":"..."}
 
 #include <Arduino.h>
@@ -90,6 +91,14 @@ static void handle(const String &s) {
     out["mood"] = faceMoodName();
     JsonObject f = out["face"].to<JsonObject>();
     f["ok"] = faceOk();
+    if (!faceOk()) {   // why a panel did not start (begin runs before USB is open, so ping repeats it)
+      JsonObject er = f["err"].to<JsonObject>();
+      er["L"] = facePanelErr(0) ? facePanelErr(0) : "ok";
+      er["R"] = facePanelErr(1) ? facePanelErr(1) : "ok";
+      er["M"] = facePanelErr(2) ? facePanelErr(2) : "ok";
+    }
+    f["spi_hz"] = FACE_SPI_HZ;
+    f["bl_inv"] = faceBlInvert();
     f["fps"] = faceStats().fps;
     f["eye_flush_s"] = faceStats().eyeFlushPerS;
     f["mouth_flush_s"] = faceStats().mouthFlushPerS;
@@ -126,6 +135,13 @@ static void handle(const String &s) {
     }
     if (doc["q"] | 0) return;  // streaming: stay silent so the PC never waits
     out["n"] = n;
+  } else if (!strcmp(cmd, "bl")) {
+    if (!doc["inv"].isNull()) {
+      const bool inv = doc["inv"].is<bool>() ? doc["inv"].as<bool>() : ((doc["inv"] | 0) != 0);
+      faceSetBlInvert(inv);
+    }
+    out["inv"] = faceBlInvert();
+    out["bl"] = faceBacklightPct();
   } else if (!strcmp(cmd, "trim")) {
     trimPan = doc["pan"] | trimPan;
     trimLeft = doc["left"] | trimLeft;
@@ -161,6 +177,12 @@ void setup() {
   sLeft.attach(PIN_LEFT, 500, 2400);
   sRight.attach(PIN_RIGHT, 500, 2400);
   writeServos();  // everything to center on boot
+  faceSetYield([] {   // keep head moves smooth while the face pushes pixels
+    stepAxis(aPan);
+    stepAxis(aNod);
+    stepAxis(aTilt);
+    writeServos();
+  });
   faceBegin();
   faceSet("sleep");
   grilleLedBegin();  // off until mood is "talk" (or the mouth envelope is live)

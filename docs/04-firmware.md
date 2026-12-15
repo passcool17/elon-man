@@ -46,6 +46,7 @@ Every line gets one reply, `{"ok":true,...}` or `{"ok":false,"err":"..."}`.
 | `look` | `pan`, `nod`, `tilt` (degrees), `ms` | Eased move over `ms`. Angles are clamped to `config.h` limits |
 | `face` | `mood`: sleep, idle, listen, think, talk, happy, alert, error; `job`: 1 (think only) | Sets the face. Blinks, saccades, idle look-around; think+job sweeps the eyes; error shows X eyes, then worried eyes |
 | `mouth` | `d`, `dt`, `o`[], `w`[], `q`, `stop` | Mouth envelope from the PC (0.2.0 protocol): sample i shows d + i*dt ms after arrival; o = open 0..99, w = spread 0..99; q=1 = no reply |
+| `bl` | `inv`: 0/1 (optional) | Reads or flips the mouth backlight polarity at runtime, RAM only (BLK polarity unverified). Replies `inv` and `bl` % |
 | `trim` | `pan`, `left`, `right` | Center offsets until reboot |
 
 Moves use smoothstep easing, so the head starts and stops softly instead of snapping.
@@ -62,12 +63,12 @@ Ask a Bot to change it with you:
 
 Next: [5. The core on your Mac](05-core.md)
 
-## Elon Man 1.5 face (FW 0.3.0-face15)
+## Elon Man 1.5 face (FW 0.3.1-face15)
 
-Two GC9A01 1.28in round 240x240 eyes (Teyleten, 7-pin, no BLK) and one ST7789 1.47in 172x320 mouth (MakerCircuit, 8-pin, landscape) on **one SPI bus**: SCK 12, MOSI 11, DC 9 (shared), RST 17 (shared, pulsed once before the three inits), CS eye L 10, CS eye R 13, CS mouth 14, mouth BLK 18 (LEDC 20 kHz). These are the pins from the round-head plan in `hardware/NECK-CONNECTOR.md`.
+Two GC9A01 1.28in round 240x240 eyes (Teyleten, 7-pin, no BLK) and one ST7789 1.47in 172x320 mouth (MakerCircuit, 8-pin, landscape) on **one SPI bus**: SCK 12, MOSI 11, DC 9 (shared), RST 17 (shared, pulsed once before the three inits), CS eye L 10, CS eye R 13, CS mouth 14, mouth BLK 18 (LEDC 20 kHz). These are the pins from the round-head plan in [hardware/NECK-CONNECTOR.md](../hardware/NECK-CONNECTOR.md). SPI runs at 10 MHz by default (moving neck); a 20 MHz build is in `firmware/builds/0.3.1-face15/`. Pixels go out in 24-row chunks and the head servos are stepped between chunks.
 
 - Engine: `face_anim.h` (the 0.2.0 expressions, blinks, saccades, mouth envelope and error mood), scaled to the LCDs in `face_draw.h`. Panels and SPI are in `face.h`.
 - Each panel has a full-frame canvas plus a copy of the last frame in PSRAM (about 680 KB in total). Only changed rows are sent.
 - Standby (`sleep`): the mouth backlight goes to `STANDBY_BACKLIGHT_PCT` (85). The eyes have no BLK pin, so their colours are scaled by the same ratio.
-- `ping` adds `face`: ok, fps, eye/mouth pushes per second, push time in us, rows sent, draw time, mouth source, backlight % and free PSRAM.
+- `ping` adds `face`: ok, fps, eye/mouth pushes per second, push time in us, rows sent, draw time, mouth source, backlight %, `bl_inv`, `spi_hz`, free PSRAM, and `err` (reason per panel) when a panel failed to start.
 - Wiring and French flash steps: `hardware/face15/README-FR.md`. Host preview: `tools/face15_sim/`.

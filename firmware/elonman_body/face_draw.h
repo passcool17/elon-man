@@ -1,5 +1,5 @@
 #pragma once
-// Elon Man 1.5 face drawing (FW 0.3.0-face15). Hardware-free: only the
+// Elon Man 1.5 face drawing (FW 0.3.1-face15). Hardware-free: only the
 // Arduino_GFX drawing calls, so tools/face15_sim can build it on a PC with a
 // stub canvas and render preview PNGs. face.h owns the panels and the SPI push.
 

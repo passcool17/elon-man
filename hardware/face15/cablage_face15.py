@@ -11,7 +11,7 @@ def font(sz, bold=False):
         if os.path.exists(p): return ImageFont.truetype(p, sz)
     return ImageFont.load_default()
 F, FB, FS, FT = font(20), font(22, True), font(17), font(30, True)
-d.text((30, 18), "Elon Man 1.5 - visage LCD - cablage (FW 0.3.0-face15)", font=FT, fill="black")
+d.text((30, 18), "Elon Man 1.5 - visage LCD - cablage (FW 0.3.1-face15)", font=FT, fill="black")
 d.text((30, 58), "Un seul bus SPI, un CS par ecran, DC et RST partages. Tout en 3,3 V. Pieces numerotees P01-P06.", font=F, fill="#333")
 
 COL = {"SCK": "#1f77b4", "MOSI": "#2ca02c", "DC": "#9467bd", "RST": "#8c564b",
@@ -93,7 +93,7 @@ d.text((tx, ty - 40), "Tableau des broches", font=FB, fill="black")
 rows = [("Signal", "GPIO S3", "Cou", "P02 oeil G", "P03 oeil D", "P04 bouche", "Note"),
         ("3V3", "3V3", "A2", "VCC", "VCC", "VCC", "3,3 V seulement (bouche: 3,3 V max)"),
         ("GND", "GND", "A1+B1", "GND", "GND", "GND", "2 masses dans le cou (retour SPI)"),
-        ("SCK", "12", "B3", "SCL", "SCL", "SCL", "partage, 20 MHz par defaut"),
+        ("SCK", "12", "B3", "SCL", "SCL", "SCL", "partage, 10 MHz par defaut (20 MHz en option)"),
         ("MOSI", "11", "B4", "SDA", "SDA", "SDA", "partage (pas de MISO)"),
         ("DC", "9", "B6", "DC", "DC", "DC", "partage"),
         ("RST", "17", "A5", "RST", "RST", "RES", "partage: 1 impulsion puis init 1 par 1"),

@@ -3,7 +3,7 @@
 // Elon Man 1.5 face: 2x GC9A01 1.28in round 240x240 (eyes) + 1x ST7789 1.47in
 // 172x320 IPS (mouth, landscape), all on ONE shared SPI bus of the ESP32-S3 N16R8.
 
-#define FW_VERSION "0.3.0-face15"
+#define FW_VERSION "0.3.1-face15"
 
 // Servo signal pins (unchanged since 0.1.0)
 #define PIN_PAN   4
@@ -55,9 +55,15 @@
 #define PIN_I2S_DIN_RESERVED   21
 #define PIN_RADAR_OUT_RESERVED  2
 
-// SPI clock for all three panels. 20 MHz is a safe start for wires that run
-// through the neck (~15-30 cm). Short wires: try 40000000. Glitches: 10000000.
-#define FACE_SPI_HZ 20000000
+// SPI clock for all three panels. 10 MHz for the first flash: the bus runs
+// through a moving neck (~15-30 cm). When the face is clean, try 20000000
+// (a ready 20 MHz build is in firmware/builds/). Short wires only: 40000000.
+#ifndef FACE_SPI_HZ
+#define FACE_SPI_HZ 10000000
+#endif
+// Rows sent per SPI chunk. Between chunks the head servos are stepped, so head
+// moves stay smooth while the face redraws (24 rows ~ 9 ms per eye at 10 MHz).
+#define FACE_PUSH_ROWS 24
 
 // Panel orientation (Arduino_GFX setRotation: 0, 1 = 90°, 2 = 180°, 3 = 270°).
 // Eyes: header pins down = 0. Mouth must be landscape (1 or 3); if the mouth is
@@ -78,7 +84,8 @@
 // Backlight PWM (LEDC). 20 kHz: above hearing, no visible flicker.
 #define BL_PWM_HZ    20000
 #define BL_PWM_BITS  10
-#define BL_ACTIVE_LOW 0          // module BLK = high level lights (MakerCircuit / LCDWiki)
+#define BL_ACTIVE_LOW 0          // module BLK = high level lights (MakerCircuit / LCDWiki). Unverified:
+                                 // {"cmd":"bl","inv":1} flips it at runtime (RAM only)
 #define BACKLIGHT_PCT          100
 #define STANDBY_BACKLIGHT_PCT   85   // in "sleep" (standby), like mini TV v0.4.1
 #define BL_FADE_MS             400   // soft ramp between the two levels
