@@ -173,6 +173,7 @@ class TouchListener:
             self.timer = threading.Timer(HAPPY_S, self._restore)
             self.timer.daemon = True
             self.timer.start()
+        self._log_face("happy", prev)
         if self.say_text:
             try:
                 if not self.core.speaker.speaking():
@@ -191,3 +192,12 @@ class TouchListener:
             self.core.set_face(prev)
         except Exception as e:
             print(f"[minitv_touch] restore face failed: {e}")
+            return
+        self._log_face(prev, "happy")
+
+    def _log_face(self, mood, prev):
+        """Face changes are not logged by the core; record them so `elonman events` shows them."""
+        try:
+            self.core.bus.emit("face", mood=mood, **{"from": prev}, by="minitv_touch")
+        except Exception as e:
+            print(f"[minitv_touch] bus emit failed: {e}")

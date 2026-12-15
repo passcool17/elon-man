@@ -174,3 +174,13 @@ def test_real_socket_and_garbage(tmp_path, monkeypatch):
         assert False, "listener replied"
     except socket.timeout:
         pass
+
+
+def test_long_logs_face_events(tmp_path, monkeypatch):
+    core, L, clock = make(tmp_path, monkeypatch)
+    faces = []
+    core.bus.on("face", lambda ev: faces.append((ev["data"]["mood"], ev["data"]["from"])))
+    L.handle(pkt(event="long"), "127.0.0.1")
+    L.timer.cancel()
+    L._restore()
+    assert faces == [("happy", "idle"), ("idle", "happy")]
