@@ -123,6 +123,12 @@ def serve():
     except Exception as e:
         print(f"[core] body not answering yet: {e}")
     core.load_plugins(config.get("ELONMAN_PLUGINS", "").split(","))
+    if "auto_sleep" not in core.plugins:          # always on unless ELONMAN_IDLE_SLEEP_S=0
+        try:
+            from .plugins import auto_sleep
+            auto_sleep.start(core)
+        except Exception as e:
+            print(f"[core] auto_sleep failed to start: {e}")
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
