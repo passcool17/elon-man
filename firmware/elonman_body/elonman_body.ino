@@ -1,11 +1,19 @@
 // Elon Man body firmware
 // Board: ESP32-S3 (Arduino core 3.x), "USB CDC On Boot: Enabled"
-// Libraries: ESP32Servo, ArduinoJson (7.x), GFX Library for Arduino (Arduino_GFX)
+// Board options: Flash 16MB, PSRAM "OPI PSRAM" (N16R8). The face needs PSRAM.
+// Libraries: ESP32Servo, ArduinoJson (7.x), GFX Library for Arduino (Arduino_GFX 1.6.x),
+//   LEDC (core 3.x, no extra lib).
+// Face (Elon Man 1.5): 2x GC9A01 240x240 round eyes + ST7789 172x320 mouth on one SPI bus.
 //
 // Protocol: one JSON object per line over USB serial at 115200.
 //   {"cmd":"ping"}
 //   {"cmd":"look","pan":30,"nod":-5,"tilt":0,"ms":400}
-//   {"cmd":"face","mood":"happy"}          moods: sleep idle listen think talk happy alert
+//   {"cmd":"face","mood":"happy"}          moods: sleep idle listen think talk happy alert error
+//   {"cmd":"face","mood":"think","job":1}  job=1: long wait, eyes sweep (think only)
+//   {"cmd":"mouth","q":1,"d":420,"dt":40,"o":[0,30,80],"w":[50,40,60]}
+//        mouth envelope: sample i shows d + i*dt ms after the line arrives.
+//        o = openness 0..99, w = spread 0..99 (0 round "oo", 99 wide "ee").
+//        q=1: no reply (streaming, ~3 lines/s). {"cmd":"mouth","stop":1} clears it.
 //   {"cmd":"trim","pan":2,"left":-3,"right":0}   center offsets in degrees, kept until reboot
 // Reply: {"ok":true,...} or {"ok":false,"err":"..."}
 
@@ -14,6 +22,7 @@
 #include <ESP32Servo.h>
 #include "config.h"
 #include "face.h"
+#include "grille_led.h"
 
 // ---------- servos ----------
 Servo sPan, sLeft, sRight;
@@ -79,6 +88,19 @@ static void handle(const String &s) {
     out["nod"] = aNod.to;
     out["tilt"] = aTilt.to;
     out["mood"] = faceMoodName();
+    JsonObject f = out["face"].to<JsonObject>();
+    f["ok"] = faceOk();
+    f["fps"] = faceStats().fps;
+    f["eye_flush_s"] = faceStats().eyeFlushPerS;
+    f["mouth_flush_s"] = faceStats().mouthFlushPerS;
+    f["eye_us"] = faceStats().eyeUs;      // last SPI push time of one eye
+    f["mouth_us"] = faceStats().mouthUs;  // last SPI push time of the mouth
+    f["eye_rows"] = faceStats().eyeRows;  // rows sent in the last eye push (of 240)
+    f["mouth_rows"] = faceStats().mouthRows;  // of 172
+    f["draw_us"] = faceStats().drawUs;    // CPU time to draw the canvases of one pass
+    f["mouth_src"] = faceMouthSrc();      // 0 none, 1 envelope, 2 fallback
+    f["bl"] = faceBacklightPct();         // mouth backlight % (eyes: colour dim)
+    f["psram_free"] = ESP.getFreePsram();
   } else if (!strcmp(cmd, "look")) {
     uint32_t ms = doc["ms"] | 400;
     float pan  = clampf(doc["pan"]  | aPan.to,  PAN_MIN,  PAN_MAX);
@@ -90,8 +112,20 @@ static void handle(const String &s) {
     out["pan"] = pan; out["nod"] = nod; out["tilt"] = tilt;
   } else if (!strcmp(cmd, "face")) {
     const char *mood = doc["mood"] | "";
-    if (!faceSet(mood)) { replyErr("unknown_mood"); return; }
+    if (!faceSet(mood, (doc["job"] | 0) != 0)) { replyErr("unknown_mood"); return; }
     out["mood"] = mood;
+  } else if (!strcmp(cmd, "mouth")) {
+    if (doc["stop"] | 0) faceMouthStop();
+    JsonArrayConst o = doc["o"], w = doc["w"];
+    const uint32_t d = doc["d"] | 0, dt = doc["dt"] | 40;
+    uint16_t n = 0;
+    for (size_t i = 0; i < o.size(); i++) {
+      const uint32_t at = d + (uint32_t)i * dt;
+      if (!faceMouthPush(at, (uint8_t)(o[i] | 0), (uint8_t)(i < w.size() ? (w[i] | 50) : 50))) break;
+      n++;
+    }
+    if (doc["q"] | 0) return;  // streaming: stay silent so the PC never waits
+    out["n"] = n;
   } else if (!strcmp(cmd, "trim")) {
     trimPan = doc["pan"] | trimPan;
     trimLeft = doc["left"] | trimLeft;
@@ -113,7 +147,7 @@ static void readSerial() {
       line = "";
     } else if (c != '\r') {
       line += c;
-      if (line.length() > 300) { line = ""; replyErr("line_too_long"); }
+      if (line.length() > 400) { line = ""; replyErr("line_too_long"); }
     }
   }
 }
@@ -129,6 +163,7 @@ void setup() {
   writeServos();  // everything to center on boot
   faceBegin();
   faceSet("sleep");
+  grilleLedBegin();  // off until mood is "talk" (or the mouth envelope is live)
 }
 
 void loop() {
@@ -138,5 +173,7 @@ void loop() {
   stepAxis(aTilt);
   writeServos();
   faceTick();
-  delay(10);
+  if (faceEnvLive()) grilleLedSetEnvelope(faceMouthLevel());  // belly glow follows the voice
+  grilleLedTick(faceMoodName());
+  delay(4);
 }
