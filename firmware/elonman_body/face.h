@@ -61,6 +61,53 @@ static uint32_t gAnimAt = 0;
 static uint8_t gTalkFrame = 0;
 
 #if FACE_KIND == FACE_OLED3
+// ---- burn-in protection (config.h OLED_*_AFTER_MS) ----
+enum BurnPanel : uint8_t { BURN_NORMAL, BURN_DIM, BURN_OFF };
+static bool gBurnArmed = false;       // mood is sleep or idle
+static uint32_t gBurnAt = 0;          // millis() when the timer (re)started
+static uint8_t gBurnPanel = BURN_NORMAL;
+static int8_t gShiftX = 0, gShiftY = 0;
+static const int8_t BURN_SHIFT[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+
+// Each object keeps its own bus and address: eyeL Wire 0x3C, eyeR Wire 0x3D,
+// mouth Wire1 0x3C (no mux), so one call per object reaches all 3 panels.
+static void oledContrastAll(uint8_t v) {
+  eyeL.ssd1306_command(SSD1306_SETCONTRAST);  eyeL.ssd1306_command(v);
+  eyeR.ssd1306_command(SSD1306_SETCONTRAST);  eyeR.ssd1306_command(v);
+  mouth.ssd1306_command(SSD1306_SETCONTRAST); mouth.ssd1306_command(v);
+}
+static void oledOnOffAll(uint8_t cmd) {
+  eyeL.ssd1306_command(cmd);
+  eyeR.ssd1306_command(cmd);
+  mouth.ssd1306_command(cmd);
+}
+
+// Panel commands only when the panel state changes.
+static void burnSetPanel(uint8_t want) {
+  if (!gFaceOk || want == gBurnPanel) return;
+  if (gBurnPanel == BURN_OFF) oledOnOffAll(SSD1306_DISPLAYON);
+  if (want == BURN_OFF) {
+    oledOnOffAll(SSD1306_DISPLAYOFF);
+  } else {
+    oledContrastAll(want == BURN_DIM ? OLED_DIM_CONTRAST : OLED_NORMAL_CONTRAST);
+  }
+  gBurnPanel = want;
+}
+
+// Restart the timer; wake panels and clear the shift now if needed.
+// Returns true if the picture must be redrawn (shift was not 0, or panels off).
+static bool burnRestart() {
+  bool redraw = (gShiftX != 0 || gShiftY != 0 || gBurnPanel == BURN_OFF);
+  gShiftX = 0;
+  gShiftY = 0;
+  burnSetPanel(BURN_NORMAL);
+  gBurnArmed = (gMood == FACE_SLEEP || gMood == FACE_IDLE);
+  gBurnAt = millis();
+  return redraw;
+}
+#endif
+
+#if FACE_KIND == FACE_OLED3
 // Black out pixels outside a window so PETG around the cutout stays dark.
 static void maskOutsideWindow(Adafruit_SSD1306 &d, int x, int y, int w, int h) {
   if (y > 0) d.fillRect(0, 0, OLED_W, y, SSD1306_BLACK);
@@ -76,8 +123,9 @@ static void drawOneEye(Adafruit_SSD1306 &d, int lookY, uint8_t lid) {
   d.clearDisplay();
 #if FACE_KIND == FACE_OLED3
   // Window-centred. lookY moves the iris only, so the lid stays in the cutout.
-  const int cx = OLED_EYE_WIN_CX;
-  const int cy = OLED_EYE_WIN_CY;
+  // Burn-in shift: 0 or 1 px, art keeps >= 1 px inside the window.
+  const int cx = OLED_EYE_WIN_CX + gShiftX;
+  const int cy = OLED_EYE_WIN_CY + gShiftY;
   d.invertDisplay(false);
   const bool alert = (gMood == FACE_ALERT);
   const uint16_t fg = alert ? SSD1306_BLACK : SSD1306_WHITE;
@@ -205,8 +253,8 @@ static void drawMouth() {
 static void drawMouth() {
   mouth.clearDisplay();
   mouth.invertDisplay(false);
-  const int cx = OLED_MOUTH_WIN_CX;
-  const int cy = OLED_MOUTH_WIN_CY;
+  const int cx = OLED_MOUTH_WIN_CX + gShiftX;  // burn-in shift, 0 or 1 px
+  const int cy = OLED_MOUTH_WIN_CY + gShiftY;
   const bool alert = (gMood == FACE_ALERT);
   const uint16_t fg = alert ? SSD1306_BLACK : SSD1306_WHITE;
   const uint16_t bg = alert ? SSD1306_WHITE : SSD1306_BLACK;
@@ -315,10 +363,20 @@ inline void faceBegin() {
   drawFace();
 }
 
+// Any parsed serial command: wake now, offset 0, restart timer if sleep/idle.
+inline void faceActivity() {
+#if FACE_KIND == FACE_OLED3
+  if (burnRestart()) drawFace();
+#endif
+}
+
 inline bool faceSet(const char *name) {
   FaceMood m;
   if (!parseMood(name, m)) return false;
   gMood = m;
+#if FACE_KIND == FACE_OLED3
+  burnRestart();  // DISPLAYON, normal contrast, shift 0; re-arm if sleep/idle
+#endif
   gMoodAt = millis();
   gBlink = 0;
   gTalkFrame = 0;
@@ -329,9 +387,37 @@ inline bool faceSet(const char *name) {
 
 inline const char *faceMoodName() { return moodName(gMood); }
 
+#if FACE_KIND == FACE_OLED3
+static void burnTick(uint32_t now) {
+  if (!gBurnArmed) return;
+  uint32_t el = now - gBurnAt;  // unsigned: safe across millis() rollover
+  uint8_t want = BURN_NORMAL;
+  if (el >= OLED_OFF_AFTER_MS) want = BURN_OFF;
+  else if (el >= OLED_DIM_AFTER_MS) want = BURN_DIM;
+  burnSetPanel(want);
+  if (want == BURN_OFF) return;  // nothing visible; keep last RAM image
+
+  int8_t sx = 0, sy = 0;
+  if (el >= OLED_SHIFT_AFTER_MS) {
+    // +1 so the first position after 5 min is (1,0), not (0,0).
+    uint32_t k = ((el - OLED_SHIFT_AFTER_MS) / OLED_SHIFT_PERIOD_MS + 1) % 4;
+    sx = BURN_SHIFT[k][0];
+    sy = BURN_SHIFT[k][1];
+  }
+  if (sx != gShiftX || sy != gShiftY) {
+    gShiftX = sx;
+    gShiftY = sy;
+    drawFace();  // idle also redraws every 140 ms; sleep never redraws otherwise
+  }
+}
+#endif
+
 inline void faceTick() {
   if (!gFaceOk) return;
   uint32_t now = millis();
+#if FACE_KIND == FACE_OLED3
+  burnTick(now);
+#endif
   if (gMood != FACE_SLEEP && now - gAnimAt > 140) {
     gAnimAt = now;
     if (gMood == FACE_IDLE || gMood == FACE_LISTEN || gMood == FACE_HAPPY) {
@@ -470,5 +556,7 @@ inline void faceTick() {
     drawFace();
   }
 }
+
+inline void faceActivity() {}  // burn-in protection is FACE_OLED3 only
 
 #endif

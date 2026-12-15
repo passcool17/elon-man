@@ -1,7 +1,7 @@
 #pragma once
 // Edit this file for your build. Everything else should not need changes.
 
-#define FW_VERSION "0.1.6-grille-led"
+#define FW_VERSION "0.1.7-oled-burnin"
 
 // Servo signal pins
 #define PIN_PAN   4
@@ -123,3 +123,14 @@
 #ifndef LED_COMMON_ANODE
 #define LED_COMMON_ANODE  0
 #endif
+
+// OLED burn-in protection, FACE_OLED3 only (Pascal, 15 Dec 2026 06:32:
+// "noir apres 1h et bouger apres 5 min. et baisser la luminosite apres 15min").
+// Timer = ms since the last change into sleep/idle; any other mood or any
+// parsed command restarts it and wakes the panels at once.
+#define OLED_SHIFT_AFTER_MS   300000UL   // 5 min: start moving eyes + mouth 1 px
+#define OLED_SHIFT_PERIOD_MS   45000UL   // next position every 45 s (30-60 s asked)
+#define OLED_DIM_AFTER_MS     900000UL   // 15 min: lower contrast
+#define OLED_OFF_AFTER_MS    3600000UL   // 60 min: SSD1306_DISPLAYOFF, all panels
+#define OLED_DIM_CONTRAST       0x10     // SETCONTRAST value when dimmed
+#define OLED_NORMAL_CONTRAST    0xCF     // Adafruit default for 128x64, SWITCHCAPVCC

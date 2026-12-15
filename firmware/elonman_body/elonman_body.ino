@@ -73,6 +73,7 @@ static void handle(const String &s) {
   DeserializationError e = deserializeJson(doc, s);
   if (e) { replyErr("bad_json"); return; }
   const char *cmd = doc["cmd"] | "";
+  faceActivity();  // any parsed command wakes the OLEDs and restarts the burn-in timer
   JsonDocument out;
   out["ok"] = true;
 
