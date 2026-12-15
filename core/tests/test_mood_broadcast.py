@@ -152,3 +152,38 @@ def test_thread_survives_send_errors(tmp_path, monkeypatch):
     b.sock.close()
     time.sleep(0.5)
     assert t.is_alive() and b.seq >= 1
+
+
+def test_sleep_mood_is_sent_as_sleep(tmp_path, monkeypatch):
+    core, b, rx = make(tmp_path, monkeypatch)
+    core.bus.on("*", b.on_event)
+    now = time.monotonic()
+    core.state["mood"] = "sleep"                  # robot asleep -> TV "sleep" (sleepy face)
+    assert b.state(now) == "sleep"
+    b.tick()
+    pk = drain(rx)
+    assert [p["state"] for p, _ in pk] == ["sleep"]
+    # other face moods are unchanged: only happy and sleep change the idle phase
+    for mood, want in (("idle", "idle"), ("listen", "idle"), ("think", "idle"), ("talk", "idle"),
+                       ("alert", "idle"), ("happy", "happy"), ("sleep", "sleep")):
+        core.state["mood"] = mood
+        assert b.state(now) == want, mood
+    # a turn in progress, speaking and errors still win over sleep
+    core.bus.emit("wake_word")
+    core.state["mood"] = "listen"
+    assert b.state(now) == "listening"
+    core.state["mood"] = "sleep"                  # voice gave up: face back to sleep
+    assert b.state(now) == "sleep"
+    core.bus.emit("heard", text="salut")
+    core.state["mood"] = "think"
+    assert b.state(now) == "thinking"
+    core.state["mood"] = "sleep"                  # mood changes to sleep during thinking
+    assert b.state(now) == "sleep"
+    core.bus.emit("said", text="bonjour")
+    core.speaker.on = True
+    assert b.state(now) == "speaking"
+    core.speaker.on = False
+    assert b.state(now) == "sleep"
+    core.bus.emit("brain_error")
+    assert b.state(now) == "error"
+    assert b.state(now + mood_broadcast.ERROR_S + 1) == "sleep"
