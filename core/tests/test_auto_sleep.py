@@ -105,7 +105,7 @@ def test_bus_activity_resets_timer_and_wakes(setup, ev):
     assert core.state["mood"] == "sleep"         # and can sleep again later
 
 
-@pytest.mark.parametrize("cmd", ["say", "look", "ping", "status", "events", "snap"])
+@pytest.mark.parametrize("cmd", ["say", "look", "snap"])
 def test_commands_reset_timer_and_wake(setup, cmd):
     core, clock, a = setup
     advance(clock, a, 8)
@@ -187,3 +187,31 @@ def test_sleep_and_wake_are_logged(setup, tmp_path):
     logged = [(e["data"].get("mood"), e["data"].get("action")) for e in evs
               if e["type"] == "face" and e["data"].get("by") == "auto_sleep"]
     assert logged == [("sleep", "sleep"), ("idle", "wake")]
+
+
+@pytest.mark.parametrize("cmd", ["status", "events", "ping"])
+def test_read_only_commands_are_not_activity(setup, cmd):
+    core, clock, a = setup
+    advance(clock, a, 6)
+    for _ in range(4):                           # polls every second must not postpone sleep
+        core.handle({"cmd": cmd})
+        advance(clock, a, 1)
+    assert core.state["mood"] == "sleep"
+    for _ in range(5):                           # nor wake him
+        core.handle({"cmd": cmd})
+        advance(clock, a, 1)
+    assert core.state["mood"] == "sleep"
+    assert core.faces == ["sleep"]
+    assert core.handled == [cmd] * 9             # the commands themselves still run
+
+
+def test_repeated_read_only_polls_mixed(setup):
+    core, clock, a = setup
+    cmds = ["status", "events", "ping"]
+    for i in range(24):                          # a poll every 0.5 s for 12 s
+        core.handle({"cmd": cmds[i % 3]})
+        advance(clock, a, 0.5)
+    assert core.state["mood"] == "sleep"
+    slept_at = len(core.faces)
+    core.handle({"cmd": "look"})                 # a real command still wakes
+    assert core.state["mood"] == "idle" and slept_at == 1

@@ -8,7 +8,8 @@ After ELONMAN_IDLE_SLEEP_S seconds without activity (default 3600, 0 = off), the
 Activity:
   - voice: bus events wake_word, barge_in, heard, said, speech_stopped; also while he is speaking
   - mini TV touch: bus event minitv_touch (tap or long)
-  - any command received by the core over HTTP (CLI or MCP): say, look, face, ping, status, ...
+  - commands received by the core over HTTP (CLI or MCP): say, look, face, snap, ...
+    except the read-only commands status, events and ping, which neither reset the timer nor wake
 Not activity: the mood_broadcast heartbeat (UDP only), plugin's own "face" log events,
 vision events, wake_near, errors, and the core's own face changes (voice loop, startup).
 
@@ -26,6 +27,7 @@ from .. import config
 TICK_S = 1.0
 VOICE_EVENTS = {"wake_word", "barge_in", "heard", "said", "speech_stopped"}
 TOUCH_EVENTS = {"minitv_touch"}
+READ_ONLY_CMDS = {"status", "events", "ping"}   # reading state is not activity
 
 
 def start(core, clock=time.monotonic):
@@ -81,8 +83,10 @@ class AutoSleep:
             try:
                 return orig(req, *a, **kw)
             finally:
-                # a face command already set the face: count it, but do not override it
-                self.activity(wake=str((req or {}).get("cmd", "")) != "face")
+                cmd = str((req or {}).get("cmd", ""))
+                if cmd not in READ_ONLY_CMDS:
+                    # a face command already set the face: count it, but do not override it
+                    self.activity(wake=cmd != "face")
 
         core.handle = handle
 
