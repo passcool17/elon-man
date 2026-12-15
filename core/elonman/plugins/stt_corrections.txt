@@ -1,0 +1,5 @@
+# Corrections de noms après la reconnaissance vocale (mot entier, sans tenir compte des majuscules).
+# Une règle par ligne :  mal entendu 1, mal entendu 2 => Bon nom
+# Désactiver : STT_CORRECTIONS=off dans core/.env
+Helen, Hélène, Helène, Ellen, Hellen => Elon
+Jovis, Javis => Jarvis

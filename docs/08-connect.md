@@ -1,17 +1,19 @@
 # 8. Connect Grok Bot to the robot
 
-Three ways. Start with Way 1 today. Add the others when you want more.
+Four ways. Start with Way 1 today. For spoken jobs, prefer Way 4 (webhook) over Way 3 (email).
 
 | | How | Good for | Setup |
 |---|---|---|---|
 | **Way 1** | Grok Bot runs `elonman` on your Mac | Everything, from day one | 5 min |
 | **Way 2** | Your own MCP server behind an https tunnel | Typed tools, use from any chat with @ | 30 min |
-| **Way 3** | The robot emails jobs to the Bot, reads replies aloud | Talking to him: voice to real work | 20 min |
+| **Way 3** | The robot emails jobs to the Bot, reads replies aloud | Talking to him, if you already have mail | 20 min |
+| **Way 4** | The robot POSTs jobs to a Grok Bot webhook | Talking to him: voice to real work, no mailbox | 15 min |
 
 ```
             Way 1: local execution  ──►  elonman CLI ─┐
 GROK BOT    Way 2: MCP over https   ──►  tunnel ─► mcp_server ─┤──► core daemon ──USB──► body
-            Way 3: email  ◄────────────  mail_bridge ◄─────────┘
+            Way 3: email  ◄────────────  mail_bridge ◄─────────┤
+            Way 4: webhook  ◄──────────  webhook_bridge ◄─────┘
 ```
 
 ---
@@ -77,7 +79,10 @@ Say **custom server**, or it may look for a catalog plugin. Click Add, then atta
 
 ---
 
-## Way 3: the robot hands jobs to the Bot
+## Way 3: the robot hands jobs to the Bot by email
+
+Prefer [Way 4](#way-4-the-robot-hands-jobs-to-the-bot-by-webhook) if you do not want a mailbox for the robot. Way 3 still works.
+
 
 You say "hey Jarvis, find me a table for four on Friday" (or "hey Elon Man" once you train the word). The voice plugin transcribes it on the Mac, the brain sees it's real work, and the mail bridge emails it to the Bot. A routine fires on that alias, does the job, and replies. The bridge reads the reply and Elon Man says it out loud.
 
@@ -107,15 +112,54 @@ Within a minute or so the reply lands in the robot inbox, and `elonman events --
 
 The bridge only sends to `BOT_EMAIL` and only reads mail from `BOT_REPLY_FROM` with `[elonman]` in the subject. Anyone else who mails the robot is ignored and logged as `mail_ignored`.
 
+
+---
+
+## Way 4: the robot hands jobs to the Bot by webhook
+
+You say "hey Jarvis, what's on my calendar tomorrow?". The voice plugin transcribes it, the brain sees it's real work, and `webhook_bridge` POSTs the job to a Grok Bot routine. The Bot does the work (with your approval when needed) and replies by running `elonman say` on this machine. Job text leaves this PC, only to `BOT_WEBHOOK_URL`.
+
+If both `webhook_bridge` and `mail_bridge` are loaded, the webhook is used. If neither is loaded, he says the mail bridge is off.
+
+**1. A webhook routine** on the Grok Bot that should receive the jobs (for Elon Man, the routine "Jobs du robot Elon Man"). It expects a JSON POST:
+
+```
+{"job": "...", "heard": "...", "ts": "<ISO 8601>"}
+```
+
+`Content-Type: application/json`. Each request is signed with a sender-made secret:
+
+```
+X-Elonman-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>." + raw body>
+```
+
+**2. Settings** in `core/.env`:
+
+```
+BOT_WEBHOOK_URL=https://api2.cursor.sh/automations/webhook/<routine-id>
+BOT_WEBHOOK_SECRET=<the same secret the Bot registered>
+ELONMAN_PLUGINS=voice,webhook_bridge
+```
+
+Generate the secret once and keep it out of chat and logs: `umask 077; openssl rand -hex 32 > webhook_secret.txt`. The Bot registers the same value (whitespace stripped).
+
+**3. Test without talking** (the daemon can stay running; this process only sends one POST):
+
+```bash
+cd ~/elon-man/core && . .venv311/bin/activate && python -c "from elonman import config; from elonman.bus import Bus; import elonman.plugins.webhook_bridge as w; c=type('C',(),{})(); c.bus=Bus(config.EVENTS); c.state={}; w.start(c); print(w.send_job(c, 'Test du lien : dis bonjour à Pascal.'))"
+```
+
+Do not construct a `Core()` for this test: that would open the serial port already held by the daemon. A successful POST prints an HTTP status (usually 200 or 202). When a job is sent from a live conversation, Elon Man immediately says a short acknowledgement (default: "Je cherche, une petite minute."). Set `JOB_ACK_TEXT` in `core/.env` to change the line, or leave it empty to keep the model's line instead. The Bot then speaks the real answer with `elonman say`.
+
 ---
 
 ## Putting it together
 
-With all three running:
+With the ways you enabled running:
 
 1. Someone walks in. Vision emits `person_entered`, the head turns.
 2. At 18:30 the Office Watch routine runs `elonman events` (Way 1) and writes the summary.
-3. You say "what did I spend on food this week?" The voice plugin sends a job (Way 3), the Money Desk Bot answers from Finance, Elon Man says it.
+3. You say "what did I spend on food this week?" The voice plugin sends a job (Way 4, or Way 3 if you still use mail), the Bot answers, Elon Man says it.
 4. From any chat you type "@elonman say: meeting in 5 minutes" (Way 2) and he says it in the office.
 
 Next: [9. Trust and control](09-safety.md)
