@@ -65,7 +65,7 @@ mkdir -p ~/elon-man-face15
 curl -L -o ~/elon-man-face15/elonman_body-0.3.1-face15-app-0x10000.bin https://raw.githubusercontent.com/passcool17/elon-man/elonman-1.5-face/firmware/builds/0.3.1-face15/elonman_body-0.3.1-face15-app-0x10000.bin
 ```
 
-3. Vérifie l'empreinte. Tu dois voir `ace44b9e36e6fc0463ff0f9f7315a0bbab002e9442b7321026c72de802940a17` :
+3. Vérifie l'empreinte. Tu dois voir `67d727aad85d7d3796f21421f2876b1f9102b81cfdd8e923d3520de85519b597` :
 
 ```bash
 sha256sum ~/elon-man-face15/elonman_body-0.3.1-face15-app-0x10000.bin
