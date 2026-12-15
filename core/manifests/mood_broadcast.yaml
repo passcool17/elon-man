@@ -1,0 +1,7 @@
+name: mood_broadcast
+does: broadcasts Elon Man's state (idle, listening, thinking, speaking, happy, error) to the mini TV on the LAN, UDP JSON, every change and every 2 s
+reads: [events, speaker, body]
+writes: [udp_broadcast_lan]
+effects: none
+leaves_this_mac: lan_only
+risk: low
