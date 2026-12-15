@@ -1,0 +1,7 @@
+name: minitv_touch
+does: receives touch events (tap, long) from the mini TV on the LAN, UDP 47018 JSON; long shows face happy 3 s then restores the previous face; tap is logged only
+reads: [udp_lan, state]
+writes: [face, speaker, events]
+effects: face
+leaves_this_mac: lan_only
+risk: low
